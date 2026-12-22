@@ -8,12 +8,12 @@
 
 const GIFT = {
   to: "Maria",
-  title: "Frohe Weihnachten, liebe Maria",
+  title: "Frohe Weihnachten, mein liebes Himbeertörtchen 🎂",
   text: [
-    "Du hast den Mut gehabt, deinen eigenen Weg zu gehen.",
-    "Diese kleine App soll dich dabei begleiten – jeden Schritt sichtbar machen, jeden Erfolg feiern und dich daran erinnern, wie weit du schon gekommen bist."
+    "du hast den Mut gehabt, deiner Berufung zu folgen und deinen eigenen Weg zu gehen.",
+    "Diese kleine App soll dich dabei begleiten jeden Schritt sichtbar zu machen, jeden Erfolg zu feiern und dich daran zu erinnern, wie weit du schon gekommen bist."
   ],
-  from: "Dein Egid"
+  from: "Dein, dich über alles liebender, Ehemann 😘"
 };
 
 const CATEGORIES = ["Business", "Coaching", "Sichtbarkeit", "Weiterbildung", "Netzwerk", "Persönlich"];
