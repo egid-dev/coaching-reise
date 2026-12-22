@@ -3,87 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'">
 <title>Meine Coaching-Reise</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/cormorant-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Coaching-Reise">
 <meta name="theme-color" content="#2b2823">
-<style>
-:root{--p:#4d5c49;--p2:#be997e;--bg:#f9f8f4;--card:#fdfcf9;--ink:#2b2823;--txt:#2b2823;--mut:#7a746c;--ok:#4d5c49;--warn:#a87f62;--line:#e6e1d8;--soft:#f0ebe3}
-*{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;background:var(--bg);color:var(--txt);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
-h1,h2,h3{font-family:"Cormorant Garamond","Cormorant",ui-serif,"New York",Georgia,serif;font-weight:400;letter-spacing:.005em}
-h1 em,h2 em{color:var(--p);font-style:italic}
-.topbar{background:var(--ink);color:#e9e4dc;text-align:center;font-size:11px;letter-spacing:.22em;text-transform:uppercase;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
-.topbar b{background:var(--p2);color:#fff;font-weight:500;padding:4px 12px;margin-left:10px}
-header{background:var(--bg);color:var(--txt);padding:28px 24px 26px;border-bottom:1px solid var(--line);max-width:1000px;margin:0 auto}
-.eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--p2);margin-bottom:10px;display:flex;align-items:center;gap:12px}
-.eyebrow:before{content:"";width:36px;height:1px;background:var(--p2)}
-header h1{margin:0 0 8px;font-size:42px;line-height:1.1}
-header p{margin:0;color:var(--mut)}
-.bar{background:var(--line);border-radius:0;height:3px;margin-top:16px;overflow:hidden}
-.bar>div{background:var(--p);height:100%;transition:width .6s}
-main{max-width:1000px;margin:0 auto;padding:16px}
-nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;border:0;background:none;padding:10px 0;font-size:13px;color:var(--mut)}
-nav button span{display:block;font-size:20px}
-nav button{text-transform:uppercase;letter-spacing:.12em;font-size:10px!important}
-nav button.active{color:var(--p);font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
-.card{background:var(--card);border-radius:2px;padding:18px;border:1px solid var(--line)}
-.ms{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
-.ms .ic{font-size:26px;width:48px;height:48px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.ms.done .ic{background:color-mix(in srgb,var(--ok) 18%,white)}
-.ms h3{margin:0 0 6px;font-size:21px}
-.mut{color:var(--mut);font-size:13px}
-.badge{display:inline-block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;padding:3px 8px;border-radius:0;background:var(--soft);margin-right:4px}
-.badge.ok{background:color-mix(in srgb,var(--ok) 15%,white);color:var(--ok)}
-.badge.plan{background:color-mix(in srgb,var(--warn) 15%,white);color:var(--warn)}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
-.row h2{margin:0;flex:1;font-size:30px}
-button.btn{border:0;border-radius:0;letter-spacing:.14em;text-transform:uppercase;padding:12px 20px;font-size:12px;font-weight:500;background:var(--p);color:#fff;cursor:pointer}
-button.btn.sec{background:transparent;color:var(--p);box-shadow:inset 0 0 0 1px var(--p)}
-button.btn.dang{background:#f7e4e1;color:#9b3326}
-button.btn.sm{padding:7px 14px;font-size:11px}
-.chips button{border:1px solid var(--line);background:var(--card);border-radius:0;padding:7px 14px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--txt)}
-.chips button.active{background:var(--ink);color:#fff;border-color:var(--ink)}
-dialog{border:0;border-radius:2px;background:var(--card);color:var(--txt);padding:0;width:min(520px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
-dialog::backdrop{background:rgba(30,35,33,.45)}
-dialog form{padding:22px}
-dialog h3{margin-top:0;font-size:22px}
-label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:0;font-size:16px;font-family:inherit;background:#fff;color:var(--txt)}
-input[type=color]{padding:2px;height:42px}
-textarea{min-height:70px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.prog{background:var(--line);border-radius:0;height:3px;overflow:hidden;margin:12px 0}
-.prog>div{background:var(--p);height:100%}
-.kpi{text-align:center}
-.kpi b{display:block;font-size:34px;color:var(--ink);font-family:"Cormorant Garamond",ui-serif,Georgia,serif;font-weight:400}
-.kpi .mut{text-transform:uppercase;letter-spacing:.14em;font-size:10px}
-.delta{font-size:12px}
-.delta.up{color:var(--ok)}.delta.down{color:#9b3326}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right}
-th:first-child,td:first-child{text-align:left}
-.banner{background:var(--soft);border-left:2px solid var(--p2);border-radius:0;padding:12px 16px;margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.banner span{flex:1}
-.hidden{display:none!important}
-.empty{text-align:center;color:var(--mut);padding:30px}
-.confetti{position:fixed;top:-40px;font-size:28px;pointer-events:none;animation:fall 2.2s ease-in forwards;z-index:99}
-@keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.6}}
-.tl{border-left:2px solid var(--p2);margin-left:10px;padding-left:18px}
-.tl .card{position:relative;margin-bottom:12px}
-.tl .card:before{content:"";position:absolute;left:-27px;top:22px;width:14px;height:14px;border-radius:50%;background:var(--p);border:3px solid var(--bg)}
-.tl .card.plan:before{background:var(--bg);border-color:var(--p2)}
-svg text{font-size:11px;fill:var(--mut)}
-</style>
 </head>
 <body>
-<div class="topbar">Meine Reise als <b>Coach</b></div>
+<div class="topbar" id="topbar">Meine Reise als <b>Coach</b></div>
 <header>
   <div class="eyebrow">Meilensteine · Challenges · Wachstum</div>
   <h1 id="greet">Meine <em>Coaching</em>-Reise</h1>
@@ -91,28 +24,31 @@ svg text{font-size:11px;fill:var(--mut)}
   <div class="bar"><div id="totalBar" style="width:0"></div></div>
 </header>
 <main>
-  <div id="updateBanner" class="banner hidden"><span>🎁 Eine neue Version ist da. Deine Daten bleiben erhalten.</span><button class="btn sm" onclick="applyUpdate()">Jetzt aktualisieren</button></div>
-  <div id="backupBanner" class="banner hidden"><span>💾 Zeit für ein Backup! Das letzte ist länger als 30 Tage her.</span><button class="btn sm" onclick="exportData()">Backup erstellen</button></div>
+  <div id="updateBanner" class="banner hidden"><span>🎁 Eine neue Version ist da. Deine Daten bleiben erhalten.</span><button class="btn sm" data-act="apply-update">Jetzt aktualisieren</button></div>
+  <div id="demoBanner" class="banner hidden"><span>🧪 <b>Testmodus</b> mit Beispieldaten – getrennt von den echten Daten.</span><button class="btn sec sm" data-act="demo-reset">Zurücksetzen</button><button class="btn sm" data-act="demo-exit">Testmodus verlassen</button></div>
+  <div id="reminders"></div>
 
-  <section id="tab-ms">
-    <div class="row"><h2>Meilensteine</h2><button class="btn" onclick="editMilestone()">+ Neu</button></div>
-    <div class="row chips" id="msFilter">
-      <button data-f="all" class="active">Alle</button><button data-f="erreicht">Erreicht</button><button data-f="geplant">Geplant</button><button data-f="timeline">Zeitstrahl</button>
-    </div>
+  <section id="tab-fo"><div id="dash"></div></section>
+
+  <section id="tab-ms" class="hidden">
+    <div class="row"><h2>Meilensteine</h2><button class="btn" data-act="edit-ms">+ Neu</button></div>
+    <div class="row chips" id="msFilter"></div>
+    <div class="row chips" id="catFilter"></div>
     <div id="msList"></div>
   </section>
 
   <section id="tab-ch" class="hidden">
-    <div class="row"><h2>Challenges</h2><button class="btn" onclick="editChallenge()">+ Neu</button></div>
+    <div class="row"><h2>Challenges</h2><button class="btn" data-act="edit-ch">+ Neu</button></div>
+    <div class="row chips" id="chFilter"></div>
     <div id="chList" class="grid"></div>
   </section>
 
   <section id="tab-st" class="hidden">
-    <div class="row"><h2>Statistiken</h2><button class="btn" onclick="editStat()">+ Werte erfassen</button><button class="btn sec" onclick="document.getElementById('csvIn').click()">CSV importieren</button></div>
+    <div class="row"><h2>Statistiken</h2><button class="btn" data-act="edit-st">+ Werte erfassen</button><button class="btn sec" data-act="click" data-target="csvIn">CSV importieren</button></div>
     <input type="file" id="csvIn" accept=".csv,text/csv" class="hidden">
-    <div id="kpis" class="grid"></div>
+    <div id="kpis" class="grid g2"></div>
     <div class="card" style="margin-top:12px">
-      <div class="row" style="margin-top:0"><h2 style="font-size:18px">Verlauf</h2><select id="metricSel" style="width:auto"></select></div>
+      <div class="row" style="margin-top:0"><h2 style="font-size:24px">Verlauf</h2><select id="metricSel" style="width:auto"></select></div>
       <div id="chart"></div>
     </div>
     <div class="card" style="margin-top:12px;overflow-x:auto"><table id="stTable"></table></div>
@@ -121,324 +57,33 @@ svg text{font-size:11px;fill:var(--mut)}
   <section id="tab-se" class="hidden">
     <div class="row"><h2>Einstellungen & Daten</h2></div>
     <div class="grid">
-      <div class="card"><h3>👤 Persönlich</h3><label>Dein Vorname</label><input id="nameIn" placeholder="z. B. Maria"><label>Start der Selbständigkeit</label><input id="startIn" type="date"><div class="row"><button class="btn" onclick="saveProfile()">Speichern</button></div></div>
-      <div class="card"><h3>🎨 Design</h3><p class="mut">Farben bei Bedarf exakt an die Website anpassen.</p>
-        <div class="two"><div><label>Hauptfarbe</label><input type="color" id="cP"></div><div><label>Akzent</label><input type="color" id="cP2"></div><div><label>Hintergrund</label><input type="color" id="cBg"></div><div><label>Karten</label><input type="color" id="cCard"></div></div>
-        <div class="row"><button class="btn" onclick="saveTheme()">Übernehmen</button><button class="btn sec" onclick="resetTheme()">Standard</button></div></div>
+      <div class="card"><h3>👤 Persönlich</h3><label>Dein Vorname</label><input id="nameIn" placeholder="z. B. Maria"><label>Start der Selbständigkeit</label><input id="startIn" type="date"><div class="row"><button class="btn" data-act="save-profile">Speichern</button></div></div>
       <div class="card"><h3>💾 Backup</h3><p class="mut">Alle Daten liegen nur auf diesem Gerät. Erstelle regelmäßig ein Backup und speichere es z. B. in iCloud Drive.</p><p class="mut" id="lastBackup"></p>
-        <div class="row"><button class="btn" onclick="exportData()">Backup exportieren</button><button class="btn sec" onclick="document.getElementById('jsonIn').click()">Backup importieren</button></div>
+        <div class="row"><button class="btn" data-act="export">Backup exportieren</button><button class="btn sec" data-act="click" data-target="jsonIn">Backup importieren</button></div>
         <input type="file" id="jsonIn" accept=".json,application/json" class="hidden"></div>
-      <div class="card"><h3>🔒 Speicher</h3><p class="mut" id="storageInfo">Prüfe …</p><div class="row"><button class="btn sec" onclick="requestPersist()">Dauerhaften Speicher anfordern</button></div></div>
-      <div class="card"><h3>ℹ️ App</h3><p class="mut">Version <b id="ver"></b> · Datenformat v<span id="schemaV"></span></p><p class="mut">Mit Liebe gemacht 🤍</p><div class="row"><button class="btn dang sm" onclick="resetAll()">Alles löschen</button></div></div>
+      <div class="card"><h3>🎨 Design</h3><p class="mut">Farben anpassen. Im Dunkelmodus des Geräts schaltet die App automatisch um (solange hier „Standard“ aktiv ist).</p>
+        <div class="two"><div><label>Hauptfarbe</label><input type="color" id="cP"></div><div><label>Akzent</label><input type="color" id="cP2"></div><div><label>Hintergrund</label><input type="color" id="cBg"></div><div><label>Karten</label><input type="color" id="cCard"></div></div>
+        <div class="row"><button class="btn" data-act="save-theme">Übernehmen</button><button class="btn sec" data-act="reset-theme">Standard</button></div></div>
+      <div class="card"><h3>🔒 Speicher & Datenschutz</h3><p class="mut" id="storageInfo">Prüfe …</p><p class="mut">Die App darf keine Verbindungen zu fremden Servern aufbauen – deine Daten verlassen das Gerät nur, wenn du selbst ein Backup oder Bild teilst.</p><div class="row"><button class="btn sec" data-act="persist">Dauerhaften Speicher anfordern</button></div></div>
+      <div class="card"><h3>ℹ️ App</h3><p class="mut">Version <b id="ver"></b> · Datenformat v<span id="schemaV"></span></p><p class="mut">Mit Liebe gemacht 🤍</p>
+        <div class="row"><button class="btn sec sm" data-act="gift-replay">🎁 Geschenk erneut öffnen</button><button class="btn sec sm" data-act="demo-open">🧪 Testmodus</button><button class="btn dang sm" data-act="reset-all">Alles löschen</button></div></div>
     </div>
   </section>
 </main>
 
 <nav>
-  <button data-t="ms" class="active"><span>🏔️</span>Meilensteine</button>
-  <button data-t="ch"><span>🔥</span>Challenges</button>
-  <button data-t="st"><span>📈</span>Stats</button>
-  <button data-t="se"><span>⚙️</span>Daten</button>
+  <button data-act="tab" data-t="fo" class="active"><span>🌱</span>Fortschritt</button>
+  <button data-act="tab" data-t="ms"><span>🏔️</span>Meilensteine</button>
+  <button data-act="tab" data-t="ch"><span>🔥</span>Challenges</button>
+  <button data-act="tab" data-t="st"><span>📈</span>Stats</button>
+  <button data-act="tab" data-t="se"><span>⚙️</span>Daten</button>
 </nav>
 
+<div id="gift" class="hidden"></div>
+<div id="onb" class="hidden"></div>
+<div id="toast"></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
-
-<script>
-"use strict";
-const APP_VERSION = "1.2.0";
-const SCHEMA_VERSION = 1;
-const DB_NAME = "coaching-journey";
-const DB_VERSION = 1;
-const STORES = ["milestones","challenges","stats","meta"];
-
-const METRICS = [
-  {k:"followers",l:"LinkedIn Follower"},{k:"connections",l:"LinkedIn Kontakte"},{k:"impressions",l:"LinkedIn Impressionen"},
-  {k:"profileViews",l:"Profilaufrufe"},{k:"coachings",l:"Coachings gesamt"},{k:"clients",l:"Klient:innen"},{k:"revenue",l:"Umsatz (€)"}
-];
-const PRESETS = [
-  ["🏛️","Selbständigkeit angemeldet","Business"],["🎯","Erstes Coaching","Coaching"],["📚","Erste Fortbildung","Weiterbildung"],
-  ["💶","Erstes bezahltes Coaching","Coaching"],["🧾","Erste Rechnung geschrieben","Business"],["📑","Erste Steuererklärung","Business"],
-  ["💼","LinkedIn-Profil erstellt","Sichtbarkeit"],["✍️","Erster LinkedIn-Post","Sichtbarkeit"],["📝","Erster Blogartikel","Sichtbarkeit"],
-  ["🌐","Website live","Sichtbarkeit"],["⭐","Erstes Testimonial","Coaching"],["🔟","10 Coachings","Coaching"],["💯","100 LinkedIn-Follower","Sichtbarkeit"]
-];
-
-/* ---------- IndexedDB ---------- */
-let db;
-function openDB(){
-  return new Promise((res,rej)=>{
-    const r=indexedDB.open(DB_NAME,DB_VERSION);
-    r.onupgradeneeded=e=>{ const d=r.result;
-      // Niemals Stores löschen, nur ergänzen!
-      if(e.oldVersion<1) STORES.forEach(s=>{ if(!d.objectStoreNames.contains(s)) d.createObjectStore(s,{keyPath:s==="meta"?"key":"id"}); });
-    };
-    r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
-  });
-}
-function tx(store,mode,fn){
-  return new Promise((res,rej)=>{ const t=db.transaction(store,mode); const out=fn(t.objectStore(store));
-    t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out); t.onerror=()=>rej(t.error); });
-}
-const all=s=>tx(s,"readonly",st=>st.getAll());
-const put=(s,o)=>tx(s,"readwrite",st=>st.put(o));
-const del=(s,id)=>tx(s,"readwrite",st=>st.delete(id));
-const clear=s=>tx(s,"readwrite",st=>st.clear());
-async function getMeta(k,def){ const r=await tx("meta","readonly",st=>st.get(k)); return r?r.value:def; }
-const setMeta=(k,v)=>put("meta",{key:k,value:v});
-
-/* ---------- Helpers ---------- */
-const $=id=>document.getElementById(id);
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const today=()=>new Date().toISOString().slice(0,10);
-const fmtD=d=>d?new Date(d+"T00:00").toLocaleDateString("de-DE",{day:"2-digit",month:"short",year:"numeric"}):"";
-const num=v=>(v===""||v==null||isNaN(+v))?null:+v;
-const fmtN=v=>v==null?"–":Number(v).toLocaleString("de-DE");
-function confetti(){ const e=["🎉","✨","🌿","⭐","🤍","🎊"];
-  for(let i=0;i<40;i++){const s=document.createElement("div");s.className="confetti";s.textContent=e[i%e.length];
-    s.style.left=Math.random()*100+"vw";s.style.animationDelay=Math.random()*.6+"s";document.body.appendChild(s);setTimeout(()=>s.remove(),3200);} }
-
-let MS=[],CH=[],ST=[],msFilter="all";
-async function loadAll(){ [MS,CH,ST]=await Promise.all([all("milestones"),all("challenges"),all("stats")]); renderAll(); }
-async function seed(){
-  if(await getMeta("seeded",false)) return;
-  for(const [icon,title,category] of PRESETS) await put("milestones",{id:uid(),icon,title,category,status:"geplant",date:"",targetDate:"",note:"",createdAt:Date.now()});
-  await put("challenges",{id:uid(),title:"30 LinkedIn-Posts",target:30,current:0,unit:"Posts",deadline:"",createdAt:Date.now()});
-  await put("challenges",{id:uid(),title:"5 neue Klient:innen",target:5,current:0,unit:"Klient:innen",deadline:"",createdAt:Date.now()});
-  await setMeta("seeded",true); await setMeta("schemaVersion",SCHEMA_VERSION);
-}
-
-/* ---------- Render ---------- */
-async function renderHeader(){
-  const name=await getMeta("name",""), start=await getMeta("start","");
-  $("greet").innerHTML=name?`${esc(name)}s <em>Coaching</em>-Reise`:"Meine <em>Coaching</em>-Reise";
-  const done=MS.filter(m=>m.status==="erreicht").length;
-  let sub=`${done} von ${MS.length} Meilensteinen erreicht`;
-  if(start){const days=Math.floor((Date.now()-new Date(start))/864e5); if(days>=0) sub+=` · seit ${days} Tagen selbständig`;}
-  $("sub").textContent=sub; $("totalBar").style.width=MS.length?(done/MS.length*100)+"%":"0";
-}
-function msCard(m){
-  const done=m.status==="erreicht";
-  return `<div class="card ms ${done?"done":"plan"}" onclick="editMilestone('${m.id}')">
-    <div class="ic">${esc(m.icon||"🏁")}</div>
-    <div style="flex:1"><h3>${esc(m.title)}</h3>
-      <span class="badge ${done?"ok":"plan"}">${done?"✓ erreicht":"geplant"}</span>${m.category?`<span class="badge">${esc(m.category)}</span>`:""}
-      <div class="mut" style="margin-top:6px">${done?fmtD(m.date):(m.targetDate?"Ziel: "+fmtD(m.targetDate):"")}</div>
-      ${m.note?`<div class="mut" style="margin-top:4px">${esc(m.note)}</div>`:""}</div>
-    ${done?"":`<button class="btn sm" onclick="event.stopPropagation();achieve('${m.id}')">Geschafft!</button>`}</div>`;
-}
-function renderMS(){
-  const sk=m=>m.status==="erreicht"?(m.date||"0"):(m.targetDate||"9999"); let list=[...MS];
-  if(msFilter==="timeline"){
-    list.sort((a,b)=>(a.status==="erreicht"?0:1)-(b.status==="erreicht"?0:1)||sk(a).localeCompare(sk(b)));
-    $("msList").innerHTML=list.length?`<div class="tl">${list.map(msCard).join("")}</div>`:`<div class="empty">Noch keine Meilensteine</div>`; return;
-  }
-  if(msFilter!=="all") list=list.filter(m=>m.status===msFilter);
-  list.sort((a,b)=>msFilter==="erreicht"?sk(b).localeCompare(sk(a)):(a.status==="erreicht"?1:0)-(b.status==="erreicht"?1:0)||sk(a).localeCompare(sk(b)));
-  $("msList").innerHTML=list.length?`<div class="grid">${list.map(msCard).join("")}</div>`:`<div class="empty">Hier ist noch nichts – leg los!</div>`;
-}
-function renderCH(){
-  $("chList").innerHTML=CH.length?CH.map(c=>{ const p=Math.min(100,c.target?c.current/c.target*100:0), done=c.current>=c.target;
-    return `<div class="card"><div class="row" style="margin:0"><h3 style="margin:0;flex:1">${done?"🏆 ":""}${esc(c.title)}</h3><button class="btn sec sm" onclick="editChallenge('${c.id}')">✏️</button></div>
-      <div class="prog"><div style="width:${p}%;${done?"background:var(--ok)":""}"></div></div>
-      <div class="row" style="margin:0"><span style="flex:1"><b>${fmtN(c.current)}</b> / ${fmtN(c.target)} ${esc(c.unit||"")}${c.deadline?` <span class="mut">· bis ${fmtD(c.deadline)}</span>`:""}</span>
-      <button class="btn sec sm" onclick="bump('${c.id}',-1)">−</button><button class="btn sm" onclick="bump('${c.id}',1)">+1</button></div></div>`;
-  }).join(""):`<div class="empty">Noch keine Challenges</div>`;
-}
-function renderST(){
-  const s=[...ST].sort((a,b)=>a.date.localeCompare(b.date)), last=s[s.length-1], prev=s[s.length-2];
-  $("kpis").innerHTML=METRICS.map(m=>{ const v=last?last[m.k]:null, pv=prev?prev[m.k]:null; let d="";
-    if(v!=null&&pv!=null){const x=v-pv; d=`<div class="delta ${x>=0?"up":"down"}">${x>=0?"▲":"▼"} ${fmtN(Math.abs(x))} seit ${fmtD(prev.date)}</div>`;}
-    return `<div class="card kpi"><span class="mut">${m.l}</span><b>${fmtN(v)}</b>${d}</div>`; }).join("");
-  const sel=$("metricSel"), cur=sel.value||"followers";
-  sel.innerHTML=METRICS.map(m=>`<option value="${m.k}" ${m.k===cur?"selected":""}>${m.l}</option>`).join("");
-  drawChart(s,sel.value);
-  $("stTable").innerHTML=s.length?`<tr><th>Datum</th>${METRICS.map(m=>`<th>${m.l}</th>`).join("")}<th></th></tr>`+
-    [...s].reverse().map(r=>`<tr><td>${fmtD(r.date)}</td>${METRICS.map(m=>`<td>${fmtN(r[m.k])}</td>`).join("")}<td><button class="btn sec sm" onclick="editStat('${r.id}')">✏️</button></td></tr>`).join("")
-    :`<tr><td class="empty">Noch keine Werte. Tipp: einmal pro Woche die Zahlen aus LinkedIn eintragen.</td></tr>`;
-}
-function drawChart(s,k){
-  const pts=s.filter(r=>r[k]!=null).map(r=>({d:new Date(r.date+"T00:00").getTime(),v:r[k],label:r.date}));
-  if(pts.length<2){$("chart").innerHTML=`<div class="empty">Mindestens 2 Einträge nötig für einen Verlauf</div>`;return;}
-  const W=900,H=260,P=40,minD=pts[0].d,maxD=pts[pts.length-1].d;
-  let minV=Math.min(...pts.map(p=>p.v)),maxV=Math.max(...pts.map(p=>p.v)); if(minV===maxV){minV-=1;maxV+=1;}
-  const x=d=>P+(d-minD)/((maxD-minD)||1)*(W-2*P), y=v=>H-P-(v-minV)/(maxV-minV)*(H-2*P);
-  const line=pts.map(p=>`${x(p.d).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
-  const area=`${x(pts[0].d)},${H-P} ${line} ${x(pts[pts.length-1].d)},${H-P}`;
-  $("chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--p2)" stop-opacity=".45"/><stop offset="1" stop-color="var(--p2)" stop-opacity="0"/></linearGradient></defs>
-    <line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="var(--line)"/>
-    <text x="4" y="${y(maxV)+4}">${fmtN(maxV)}</text><text x="4" y="${y(minV)+4}">${fmtN(minV)}</text>
-    <polygon points="${area}" fill="url(#g)"/><polyline points="${line}" fill="none" stroke="var(--p)" stroke-width="2.5" stroke-linejoin="round"/>
-    ${pts.map(p=>`<circle cx="${x(p.d)}" cy="${y(p.v)}" r="4" fill="var(--p)"/>`).join("")}
-    <text x="${P}" y="${H-12}">${fmtD(pts[0].label)}</text><text x="${W-P}" y="${H-12}" text-anchor="end">${fmtD(pts[pts.length-1].label)}</text></svg>`;
-}
-async function renderSettings(){
-  $("ver").textContent=APP_VERSION; $("schemaV").textContent=await getMeta("schemaVersion",SCHEMA_VERSION);
-  $("nameIn").value=await getMeta("name",""); $("startIn").value=await getMeta("start","");
-  const lb=await getMeta("lastBackup",null);
-  $("lastBackup").textContent=lb?"Letztes Backup: "+new Date(lb).toLocaleString("de-DE"):"Noch kein Backup erstellt.";
-  $("backupBanner").classList.toggle("hidden",!((lb&&Date.now()-lb>30*864e5)||(!lb&&(MS.some(m=>m.status==="erreicht")||ST.length))));
-  if(navigator.storage&&navigator.storage.persisted){
-    const p=await navigator.storage.persisted(); let t=p?"✅ Speicher ist als dauerhaft markiert.":"⚠️ Speicher noch nicht als dauerhaft markiert.";
-    if(navigator.storage.estimate){const e=await navigator.storage.estimate(); t+=` Belegt: ${(e.usage/1024).toFixed(0)} KB.`;}
-    $("storageInfo").textContent=t;
-  } else $("storageInfo").textContent="Speicherstatus nicht abfragbar – regelmäßige Backups empfohlen.";
-}
-function renderAll(){ renderHeader(); renderMS(); renderCH(); renderST(); renderSettings(); }
-
-/* ---------- Dialogs ---------- */
-function openDlg(html,onSave){
-  const f=$("dlgForm"); f.innerHTML=html; const d=$("dlg");
-  f.onsubmit=async e=>{ const b=e.submitter;
-    if(b&&b.value==="save"){e.preventDefault(); if(await onSave(new FormData(f),"save")!==false) d.close();}
-    else if(b&&b.value==="del"){e.preventDefault(); if(confirm("Wirklich löschen?")){await onSave(null,"del"); d.close();}} };
-  d.showModal();
-}
-const btns=canDel=>`<div class="row" style="margin-top:18px">${canDel?`<button class="btn dang" value="del">Löschen</button>`:""}<span style="flex:1"></span><button class="btn sec" value="cancel" formnovalidate>Abbrechen</button><button class="btn" value="save">Speichern</button></div>`;
-
-function editMilestone(id){
-  const m=MS.find(x=>x.id===id)||{id:uid(),icon:"🏁",title:"",category:"",status:"geplant",date:"",targetDate:"",note:"",createdAt:Date.now()};
-  openDlg(`<h3>${id?"Meilenstein bearbeiten":"Neuer Meilenstein"}</h3>
-    <div class="two"><div><label>Icon (Emoji)</label><input name="icon" value="${esc(m.icon)}" maxlength="4"></div>
-    <div><label>Kategorie</label><input name="category" list="cats" value="${esc(m.category)}"><datalist id="cats"><option>Coaching<option>Business<option>Sichtbarkeit<option>Weiterbildung<option>Persönlich</datalist></div></div>
-    <label>Titel</label><input name="title" required value="${esc(m.title)}">
-    <label>Status</label><select name="status"><option value="geplant" ${m.status==="geplant"?"selected":""}>geplant</option><option value="erreicht" ${m.status==="erreicht"?"selected":""}>erreicht</option></select>
-    <div class="two"><div><label>Erreicht am</label><input type="date" name="date" value="${m.date}"></div><div><label>Zieldatum</label><input type="date" name="targetDate" value="${m.targetDate}"></div></div>
-    <label>Notiz / Erinnerung</label><textarea name="note">${esc(m.note)}</textarea>${btns(!!id)}`,
-  async(fd,act)=>{
-    if(act==="del"){await del("milestones",m.id);return loadAll();}
-    const was=m.status==="erreicht";
-    Object.assign(m,{icon:fd.get("icon"),title:fd.get("title").trim(),category:fd.get("category").trim(),status:fd.get("status"),date:fd.get("date"),targetDate:fd.get("targetDate"),note:fd.get("note")});
-    if(m.status==="erreicht"&&!m.date) m.date=today();
-    await put("milestones",m); await loadAll(); if(!was&&m.status==="erreicht") confetti();
-  });
-}
-async function achieve(id){ const m=MS.find(x=>x.id===id); m.status="erreicht"; m.date=m.date||today(); await put("milestones",m); await loadAll(); confetti(); }
-function editChallenge(id){
-  const c=CH.find(x=>x.id===id)||{id:uid(),title:"",target:10,current:0,unit:"",deadline:"",createdAt:Date.now()};
-  openDlg(`<h3>${id?"Challenge bearbeiten":"Neue Challenge"}</h3>
-    <label>Titel</label><input name="title" required value="${esc(c.title)}" placeholder="z. B. 12 Blogartikel in 2027">
-    <div class="two"><div><label>Ziel</label><input type="number" name="target" min="1" required value="${c.target}"></div><div><label>Aktuell</label><input type="number" name="current" min="0" value="${c.current}"></div></div>
-    <div class="two"><div><label>Einheit</label><input name="unit" value="${esc(c.unit)}" placeholder="Posts"></div><div><label>Deadline</label><input type="date" name="deadline" value="${c.deadline}"></div></div>${btns(!!id)}`,
-  async(fd,act)=>{
-    if(act==="del"){await del("challenges",c.id);return loadAll();}
-    const was=c.current>=c.target;
-    Object.assign(c,{title:fd.get("title").trim(),target:+fd.get("target"),current:+fd.get("current")||0,unit:fd.get("unit"),deadline:fd.get("deadline")});
-    await put("challenges",c); await loadAll(); if(!was&&c.current>=c.target) confetti();
-  });
-}
-async function bump(id,n){ const c=CH.find(x=>x.id===id), was=c.current>=c.target; c.current=Math.max(0,c.current+n); await put("challenges",c); await loadAll(); if(!was&&c.current>=c.target) confetti(); }
-function editStat(id){
-  const s0=[...ST].sort((a,b)=>b.date.localeCompare(a.date))[0]||{};
-  const r=ST.find(x=>x.id===id)||{id:uid(),date:today()};
-  openDlg(`<h3>${id?"Werte bearbeiten":"Werte erfassen"}</h3>
-    <p class="mut">Die LinkedIn-Zahlen findest du in der LinkedIn-App unter deinem Profil → Analysen. Leere Felder werden ignoriert.</p>
-    <label>Datum</label><input type="date" name="date" required value="${r.date}">
-    <div class="two">${METRICS.map(m=>`<div><label>${m.l}</label><input type="number" step="any" inputmode="decimal" name="${m.k}" value="${r[m.k]??""}" placeholder="${s0[m.k]??""}"></div>`).join("")}</div>${btns(!!id)}`,
-  async(fd,act)=>{
-    if(act==="del"){await del("stats",r.id);return loadAll();}
-    r.date=fd.get("date"); METRICS.forEach(m=>r[m.k]=num(fd.get(m.k))); await put("stats",r); await loadAll();
-  });
-}
-
-/* ---------- CSV-Import ---------- */
-$("csvIn").onchange=async e=>{
-  const f=e.target.files[0]; if(!f) return; const txt=await f.text(); e.target.value="";
-  const lines=txt.trim().split(/\r?\n/), sep=lines[0].includes(";")?";":",";
-  const head=lines[0].split(sep).map(h=>h.trim().replace(/"/g,""));
-  const alias={datum:"date",follower:"followers",kontakte:"connections",impressionen:"impressions",profilaufrufe:"profileViews",umsatz:"revenue",klienten:"clients"};
-  const keys=head.map(h=>{const l=h.toLowerCase(); return alias[l]||METRICS.find(m=>m.k.toLowerCase()===l)?.k||(l==="date"?"date":null);});
-  if(!keys.includes("date")){alert("CSV braucht eine Spalte 'date' oder 'Datum'.");return;}
-  let n=0;
-  for(const ln of lines.slice(1)){
-    const c=ln.split(sep).map(v=>v.trim().replace(/"/g,"")), r={id:uid()};
-    keys.forEach((k,i)=>{ if(!k) return; if(k==="date"){const v=c[i]||"", m=v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); r.date=m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:v;} else r[k]=num((c[i]||"").replace(/\./g,"").replace(",","."));});
-    if(/^\d{4}-\d{2}-\d{2}$/.test(r.date)){ const ex=ST.find(s=>s.date===r.date);
-      if(ex){Object.keys(r).forEach(k=>{if(k!=="id"&&r[k]!=null) ex[k]=r[k];}); await put("stats",ex);} else await put("stats",r); n++; }
-  }
-  await loadAll(); alert(`${n} Zeilen importiert ✅`);
-};
-
-/* ---------- Backup / Restore ---------- */
-async function exportData(){
-  const meta=await all("meta");
-  const data={app:"coaching-journey",schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,exportedAt:new Date().toISOString(),
-    milestones:await all("milestones"),challenges:await all("challenges"),stats:await all("stats"),meta:meta.filter(m=>m.key!=="lastBackup")};
-  const name=`coaching-backup-${today()}.json`, blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}), file=new File([blob],name,{type:"application/json"});
-  try{
-    if(navigator.canShare&&navigator.canShare({files:[file]})) await navigator.share({files:[file],title:name});
-    else{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); }
-    await setMeta("lastBackup",Date.now()); renderSettings();
-  }catch(e){ if(e.name!=="AbortError") alert("Export fehlgeschlagen: "+e.message); }
-}
-function migrateData(d){ let v=d.schemaVersion||1; /* if(v<2){...; v=2;} */ d.schemaVersion=v; return d; }
-$("jsonIn").onchange=async e=>{
-  const f=e.target.files[0]; if(!f) return; e.target.value="";
-  try{
-    let d=JSON.parse(await f.text());
-    if(d.app!=="coaching-journey") throw new Error("Keine gültige Backup-Datei.");
-    if((d.schemaVersion||1)>SCHEMA_VERSION) throw new Error("Backup stammt aus einer neueren App-Version. Bitte App erst aktualisieren.");
-    d=migrateData(d);
-    if(!confirm(`Backup vom ${new Date(d.exportedAt).toLocaleString("de-DE")} wiederherstellen?\nAktuelle Daten werden ersetzt.`)) return;
-    for(const s of ["milestones","challenges","stats"]){ await clear(s); for(const o of d[s]||[]) await put(s,o); }
-    for(const m of d.meta||[]) await put("meta",m);
-    await setMeta("schemaVersion",SCHEMA_VERSION); await setMeta("seeded",true);
-    applyTheme(await getMeta("theme",null)); await loadAll(); alert("Wiederhergestellt ✅");
-  }catch(err){ alert("Import fehlgeschlagen: "+err.message); }
-};
-async function requestPersist(){
-  if(navigator.storage&&navigator.storage.persist){ const ok=await navigator.storage.persist(); alert(ok?"Speicher ist dauerhaft ✅":"Das System hat die Anfrage nicht bestätigt. Als Home-Bildschirm-App sind die Daten trotzdem geschützt – Backups bleiben empfohlen."); renderSettings(); }
-  else alert("Wird auf diesem Gerät nicht unterstützt.");
-}
-async function saveProfile(){ await setMeta("name",$("nameIn").value.trim()); await setMeta("start",$("startIn").value); renderHeader(); alert("Gespeichert ✅"); }
-async function resetAll(){
-  if(!confirm("ALLE Daten löschen? Das kann nicht rückgängig gemacht werden.")||!confirm("Wirklich sicher? Am besten vorher ein Backup machen.")) return;
-  for(const s of STORES) await clear(s); await seed(); applyTheme(null); await loadAll();
-}
-
-/* ---------- Theme ---------- */
-const THEME_KEYS={p:"cP",p2:"cP2",bg:"cBg",card:"cCard"};
-function applyTheme(t){
-  const r=document.documentElement.style;
-  Object.keys(THEME_KEYS).forEach(k=>{ if(t&&t[k]) r.setProperty("--"+k,t[k]); else r.removeProperty("--"+k); });
-  const cs=getComputedStyle(document.documentElement);
-  Object.entries(THEME_KEYS).forEach(([k,id])=>$(id).value=cs.getPropertyValue("--"+k).trim());
-  document.querySelector('meta[name=theme-color]').setAttribute("content",cs.getPropertyValue("--p").trim());
-}
-async function saveTheme(){ const t={}; Object.entries(THEME_KEYS).forEach(([k,id])=>t[k]=$(id).value); await setMeta("theme",t); applyTheme(t); }
-async function resetTheme(){ await setMeta("theme",null); applyTheme(null); }
-
-/* ---------- Navigation ---------- */
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
-  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));
-  ["ms","ch","st","se"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==b.dataset.t)); window.scrollTo(0,0);
-});
-document.querySelectorAll("#msFilter button").forEach(b=>b.onclick=()=>{
-  msFilter=b.dataset.f; document.querySelectorAll("#msFilter button").forEach(x=>x.classList.toggle("active",x===b)); renderMS();
-});
-$("metricSel").onchange=()=>renderST();
-
-/* ---------- Service Worker / Updates ---------- */
-let waitingSW=null;
-function applyUpdate(){ if(waitingSW) waitingSW.postMessage("skipWaiting"); }
-if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js").then(reg=>{
-    const show=w=>{waitingSW=w;$("updateBanner").classList.remove("hidden");};
-    if(reg.waiting) show(reg.waiting);
-    reg.addEventListener("updatefound",()=>{const n=reg.installing; n.addEventListener("statechange",()=>{ if(n.state==="installed"&&navigator.serviceWorker.controller) show(n); });});
-    document.addEventListener("visibilitychange",()=>{ if(!document.hidden) reg.update(); });
-  });
-  let reloading=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(!reloading){reloading=true;location.reload();} });
-}
-
-/* ---------- Start ---------- */
-(async()=>{
-  db=await openDB(); await seed();
-  if(await getMeta("schemaVersion",1)<SCHEMA_VERSION) await setMeta("schemaVersion",SCHEMA_VERSION);
-  if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-  applyTheme(await getMeta("theme",null));
-  await loadAll();
-})();
-</script>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

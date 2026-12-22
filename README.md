@@ -1,21 +1,20 @@
-# Meine Coaching-Reise (PWA) – v1.1
+# Meine Coaching-Reise – v2.0
 
-## Online stellen (GitHub Pages)
-1. Repository anlegen, alle Dateien hochladen.
-2. Settings → Pages → Branch `main`, `/ (root)` → Save.
-3. URL nie mehr ändern – die Daten hängen an genau dieser Adresse. GitHub-Konto mit 2-Faktor schützen.
+## Dateien
+- index.html – Grundgerüst (mit Sicherheitsregel: keine Verbindungen zu fremden Servern)
+- styles.css – Design (hell + automatischer Dunkelmodus)
+- data.js – INHALTE: Geschenk-Text, Meilensteine, Challenges  ← hier pflegst du Inhalte
+- app.js – Logik
+- sw.js – Offline & Updates
+- fonts/ – Cormorant Garamond (SIL Open Font License)
 
-## Installieren (iPad/iPhone)
-Safari → URL → Teilen → "Zum Home-Bildschirm". Danach nur über das Icon öffnen.
+## Inhalte ergänzen (data.js)
+- Neuer Meilenstein/Challenge: neue Zeile mit NEUER id. Erscheint beim nächsten Update automatisch.
+- id nie ändern oder wiederverwenden. Was Maria gelöscht hat, kommt nicht zurück.
 
-## Design
-Farben: Tab "Daten" → "Design" (Farbwähler) oder in index.html die Variablen in `:root` anpassen.
+## Update ausliefern
+1. APP_VERSION (app.js) und CACHE (sw.js) erhöhen.
+2. Geänderte Dateien bei GitHub hochladen. Daten bleiben erhalten.
 
-## Updates
-`APP_VERSION` (index.html) und `CACHE` (sw.js) erhöhen, hochladen. Daten bleiben erhalten.
-
-## Regeln für Datenerhalt
-DB_NAME nie ändern, Stores nie löschen, neue Felder über SCHEMA_VERSION + migrateData(). Regelmäßig Backups exportieren.
-
-## CSV-Import Stats
-Kopfzeile z. B. `Datum;Follower;Kontakte;Impressionen;Profilaufrufe;coachings;clients;Umsatz`
+## Testmodus
+Daten → "Testmodus" oder URL mit ?demo=1. Eigene Datenbank mit Beispieldaten, echte Daten bleiben unberührt.
