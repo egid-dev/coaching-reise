@@ -11,9 +11,9 @@ const GIFT = {
   title: "Frohe Weihnachten, mein liebes Himbeertörtchen 🎂",
   text: [
     "du hast den Mut gehabt, deiner Berufung zu folgen und deinen eigenen Weg zu gehen.",
-    "Diese kleine App soll dich dabei begleiten jeden Schritt sichtbar zu machen, jeden Erfolg zu feiern und dich daran zu erinnern, wie weit du schon gekommen bist."
+    "Diese kleine App soll dich auf deinem Weg begleiten, deine Fortschritte sichtbar machen, deine Erfolge feiern und dich immer wieder daran erinnern, wie weit du schon gekommen bist."
   ],
-  from: "Dein, dich über alles liebender, Ehemann 😘"
+  from: "Dein dich über alles liebender Ehemann 😘"
 };
 
 const CATEGORIES = ["Business", "Coaching", "Sichtbarkeit", "Weiterbildung", "Netzwerk", "Persönlich"];
