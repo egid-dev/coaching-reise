@@ -13,7 +13,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Coaching-Reise">
-<meta name="theme-color" content="#2b2823">
+<meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0e0c" media="(prefers-color-scheme: dark)">
 </head>
 <body>
 <div class="topbar" id="topbar">Meine Reise als <b>Coach</b></div>
@@ -24,27 +25,24 @@
   <div class="bar"><div id="totalBar" style="width:0"></div></div>
 </header>
 <main>
-  <div id="updateBanner" class="banner hidden"><span>🎁 Eine neue Version ist da. Deine Daten bleiben erhalten.</span><button class="btn sm" data-act="apply-update">Jetzt aktualisieren</button></div>
-  <div id="demoBanner" class="banner hidden"><span>🧪 <b>Testmodus</b> mit Beispieldaten – getrennt von den echten Daten.</span><button class="btn sec sm" data-act="demo-reset">Zurücksetzen</button><button class="btn sm" data-act="demo-exit">Testmodus verlassen</button></div>
+  <div id="updateBanner" class="banner hidden"><span>🎁 Eine neue Version ist da. Deine Daten bleiben erhalten.</span><button type="button" class="btn sm" data-act="apply-update">Aktualisieren</button></div>
+  <div id="demoBanner" class="banner hidden"><span>🧪 <b>Testmodus</b> mit Beispieldaten – getrennt von den echten Daten.</span><button type="button" class="btn sec sm" data-act="demo-reset">Zurücksetzen</button><button type="button" class="btn sm" data-act="demo-exit">Beenden</button></div>
   <div id="reminders"></div>
-
   <section id="tab-fo"><div id="dash"></div></section>
-
   <section id="tab-ms" class="hidden">
-    <div class="row"><h2>Meilensteine</h2><button class="btn" data-act="edit-ms">+ Neu</button></div>
+    <div class="row"><h2>Meilensteine</h2><button type="button" class="btn sm" data-act="edit-ms">+ Neu</button></div>
     <div class="row chips" id="msFilter"></div>
     <div class="row chips" id="catFilter"></div>
     <div id="msList"></div>
   </section>
-
   <section id="tab-ch" class="hidden">
-    <div class="row"><h2>Challenges</h2><button class="btn" data-act="edit-ch">+ Neu</button></div>
+    <div class="row"><h2>Challenges</h2><button type="button" class="btn sm" data-act="edit-ch">+ Neu</button></div>
     <div class="row chips" id="chFilter"></div>
     <div id="chList" class="grid"></div>
   </section>
-
   <section id="tab-st" class="hidden">
-    <div class="row"><h2>Statistiken</h2><button class="btn" data-act="edit-st">+ Werte erfassen</button><button class="btn sec" data-act="click" data-target="csvIn">CSV importieren</button></div>
+    <div class="row"><h2>Statistiken</h2></div>
+    <div class="row" style="margin-top:0"><button type="button" class="btn sm" data-act="edit-st">+ Werte erfassen</button><button type="button" class="btn sec sm" data-act="click" data-target="csvIn">CSV importieren</button></div>
     <input type="file" id="csvIn" accept=".csv,text/csv" class="hidden">
     <div id="kpis" class="grid g2"></div>
     <div class="card" style="margin-top:12px">
@@ -53,35 +51,32 @@
     </div>
     <div class="card" style="margin-top:12px;overflow-x:auto"><table id="stTable"></table></div>
   </section>
-
   <section id="tab-se" class="hidden">
-    <div class="row"><h2>Einstellungen & Daten</h2></div>
+    <div class="row"><h2>Einstellungen</h2></div>
     <div class="grid">
-      <div class="card"><h3>👤 Persönlich</h3><label>Dein Vorname</label><input id="nameIn" placeholder="z. B. Maria"><label>Start der Selbständigkeit</label><input id="startIn" type="date"><div class="row"><button class="btn" data-act="save-profile">Speichern</button></div></div>
+      <div class="card"><h3>👤 Persönlich</h3><label for="nameIn">Dein Vorname</label><input id="nameIn" placeholder="z. B. Maria" autocomplete="given-name"><label for="startIn">Start der Selbständigkeit</label><input id="startIn" type="date"><div class="row"><button type="button" class="btn" data-act="save-profile">Speichern</button></div></div>
       <div class="card"><h3>💾 Backup</h3><p class="mut">Alle Daten liegen nur auf diesem Gerät. Erstelle regelmäßig ein Backup und speichere es z. B. in iCloud Drive.</p><p class="mut" id="lastBackup"></p>
-        <div class="row"><button class="btn" data-act="export">Backup exportieren</button><button class="btn sec" data-act="click" data-target="jsonIn">Backup importieren</button></div>
+        <div class="row"><button type="button" class="btn" data-act="export">Backup exportieren</button><button type="button" class="btn sec" data-act="click" data-target="jsonIn">Backup importieren</button></div>
         <input type="file" id="jsonIn" accept=".json,application/json" class="hidden"></div>
       <div class="card"><h3>🎨 Design</h3><p class="mut">Farben anpassen. Im Dunkelmodus des Geräts schaltet die App automatisch um (solange hier „Standard“ aktiv ist).</p>
-        <div class="two"><div><label>Hauptfarbe</label><input type="color" id="cP"></div><div><label>Akzent</label><input type="color" id="cP2"></div><div><label>Hintergrund</label><input type="color" id="cBg"></div><div><label>Karten</label><input type="color" id="cCard"></div></div>
-        <div class="row"><button class="btn" data-act="save-theme">Übernehmen</button><button class="btn sec" data-act="reset-theme">Standard</button></div></div>
-      <div class="card"><h3>🔒 Speicher & Datenschutz</h3><p class="mut" id="storageInfo">Prüfe …</p><p class="mut">Die App darf keine Verbindungen zu fremden Servern aufbauen – deine Daten verlassen das Gerät nur, wenn du selbst ein Backup oder Bild teilst.</p><div class="row"><button class="btn sec" data-act="persist">Dauerhaften Speicher anfordern</button></div></div>
+        <div class="two"><div><label for="cP">Hauptfarbe</label><input type="color" id="cP"></div><div><label for="cP2">Akzent</label><input type="color" id="cP2"></div><div><label for="cBg">Hintergrund</label><input type="color" id="cBg"></div><div><label for="cCard">Karten</label><input type="color" id="cCard"></div></div>
+        <div class="row"><button type="button" class="btn" data-act="save-theme">Übernehmen</button><button type="button" class="btn sec" data-act="reset-theme">Standard</button></div></div>
+      <div class="card"><h3>🔒 Speicher & Datenschutz</h3><p class="mut" id="storageInfo">Prüfe …</p><p class="mut">Die App darf keine Verbindungen zu fremden Servern aufbauen – deine Daten verlassen das Gerät nur, wenn du selbst ein Backup oder Bild teilst.</p><div class="row"><button type="button" class="btn sec" data-act="persist">Dauerhaften Speicher anfordern</button></div></div>
       <div class="card"><h3>ℹ️ App</h3><p class="mut">Version <b id="ver"></b> · Datenformat v<span id="schemaV"></span></p><p class="mut">Mit Liebe gemacht 🤍</p>
-        <div class="row"><button class="btn sec sm" data-act="gift-replay">🎁 Geschenk erneut öffnen</button><button class="btn sec sm" data-act="demo-open">🧪 Testmodus</button><button class="btn dang sm" data-act="reset-all">Alles löschen</button></div></div>
+        <div class="row"><button type="button" class="btn sec sm" data-act="gift-replay">🎁 Geschenk öffnen</button><button type="button" class="btn sec sm" data-act="demo-open">🧪 Testmodus</button><button type="button" class="btn dang sm" data-act="reset-all">Alles löschen</button></div></div>
     </div>
   </section>
 </main>
-
-<nav>
-  <button data-act="tab" data-t="fo" class="active"><span>🌱</span>Fortschritt</button>
-  <button data-act="tab" data-t="ms"><span>🏔️</span>Meilensteine</button>
-  <button data-act="tab" data-t="ch"><span>🔥</span>Challenges</button>
-  <button data-act="tab" data-t="st"><span>📈</span>Stats</button>
-  <button data-act="tab" data-t="se"><span>⚙️</span>Daten</button>
+<nav aria-label="Hauptnavigation">
+  <button type="button" data-act="tab" data-t="fo" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14z"/><path d="M5 19l8-8"/></svg>Fortschritt</button>
+  <button type="button" data-act="tab" data-t="ms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4.5L17 13H5"/></svg>Meilensteine</button>
+  <button type="button" data-act="tab" data-t="ch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.5 4 6 6 6 11a6 6 0 0 1-12 0c0-3 1.5-4.5 2.5-6.5 1.2 1.3 2 2.8 2 4.5 1.5-2.5 1.8-5.8 1.5-9z"/></svg>Challenges</button>
+  <button type="button" data-act="tab" data-t="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Stats</button>
+  <button type="button" data-act="tab" data-t="se"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Daten</button>
 </nav>
-
 <div id="gift" class="hidden"></div>
 <div id="onb" class="hidden"></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 <script src="data.js"></script>
 <script src="app.js"></script>
