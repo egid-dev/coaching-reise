@@ -294,4 +294,54 @@ textarea{min-height:90px}
 .rwlist .rw p{margin:4px 0 8px;font-size:14.5px;line-height:1.45}
 .rwlist .rw.lock{opacity:.55}
 .rwlist .rw.red .rw-ic{filter:saturate(.6)}
+/* Einstellungen-Knopf */
+.gear{margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;background:var(--card);box-shadow:var(--shadow);color:var(--txt);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.gear svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+/* Journal */
+.jo-start{text-align:center;display:flex;flex-direction:column;align-items:center;padding:24px 18px 12px}
+.jo-start h3{margin:14px 0 4px!important;font-size:28px!important}
+.jo-start p{margin:0 0 6px;max-width:300px}
+.jo-mic{width:86px;height:86px;border-radius:50%;border:0;background:var(--p);color:var(--on-p);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 0 0 color-mix(in srgb,var(--p) 40%,transparent);animation:micpulse 2.6s infinite;transition:transform .15s}
+.jo-mic:active{transform:scale(.94)}
+.jo-mic svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes micpulse{70%{box-shadow:0 0 0 16px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.jo-impuls{margin-top:12px;cursor:pointer}
+.jo-impuls p{font-family:"Cormorant Garamond",ui-serif,Georgia,serif;font-style:italic;font-size:24px;line-height:1.2;margin:6px 0 4px}
+.jo-impuls .mut{font-size:13px}
+.ritual{margin-top:12px}
+.ritual.now{background:color-mix(in srgb,var(--p2) 13%,var(--card));box-shadow:0 0 0 1.5px var(--p2)}
+.rit-ic{font-size:30px}
+.jo{margin-bottom:12px;cursor:pointer}
+.jo-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:22px}
+.jo p{margin:6px 0;line-height:1.5;font-size:15.5px}
+.jo ul{margin:6px 0 0;padding-left:20px;font-size:15px;color:var(--mut)}
+.jo blockquote,.focus p{margin:10px 0 0;padding-left:14px;border-left:2px solid var(--p2);font-family:"Cormorant Garamond",ui-serif,Georgia,serif;font-size:20px;font-style:italic}
+.jo-q{font-family:"Cormorant Garamond",ui-serif,Georgia,serif;font-style:italic;font-size:19px;color:var(--p);margin:2px 0 6px}
+.jo.sun{background:color-mix(in srgb,var(--p2) 8%,var(--card))}
+details.more{margin-top:14px;border-top:.5px solid var(--line);padding-top:8px}
+details.more summary{color:var(--p);font-size:15px;font-weight:500;cursor:pointer;padding:6px 0}
+.focus{margin-top:12px;cursor:pointer}
+.focus p{font-size:24px;line-height:1.2}
+.steps-ol{padding-left:20px;font-size:15px;line-height:1.5}
+.steps-ol li{margin-bottom:8px}
+/* Vision Board */
+.vgrid,.vstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.vstrip{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px}
+.vt{aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--soft)}
+.vt.img img{width:100%;height:100%;object-fit:cover;display:block}
+.vt.txt{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:10px;font-family:"Cormorant Garamond",ui-serif,Georgia,serif;font-size:16px;line-height:1.15;background:color-mix(in srgb,var(--p) 10%,var(--card))}
+.vt.txt:nth-child(3n+2){background:color-mix(in srgb,var(--p2) 16%,var(--card))}
+.vt.w2{grid-column:span 2;aspect-ratio:auto}
+.vstrip .vt.w2{grid-column:span 1;aspect-ratio:1}
+.vstrip .vt.txt{font-size:12px;padding:6px}
+.vt-ic{font-size:22px;font-family:-apple-system,sans-serif}
+.vhead{display:grid;grid-template-columns:1fr 90px;gap:10px}
+.vadd{display:grid;grid-template-columns:60px 1fr;gap:8px}
+.vadd input:first-child{text-align:center}
+.vedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ve{margin:0;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut);cursor:pointer}
+.ve img,.ve-t{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--soft)}
+.ve-t{display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-size:12.5px;color:var(--txt);overflow:hidden}
+.ve-x{display:flex;align-items:center;gap:4px}
+.ve-x input{width:16px;height:16px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

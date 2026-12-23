@@ -51,6 +51,42 @@ const REWARDS = [
   { level: 12, icon: "✈️", title: "Unsere große Reise",
     text: "Du hast den Weitblick erreicht. Dafür gibt es eine große Reise – als Familie oder nur wir zwei. Du entscheidest das Ziel, ich mache den Rest." }
 ];
+/* =========================================================
+   JOURNAL – Impulsfragen (täglich wechselnd) & Kurzbefehl
+   ========================================================= */
+const JOURNAL_PROMPTS = [
+  "Was hat dich heute berührt?",
+  "Worauf bist du heute stolz?",
+  "Was hast du heute über dich als Coachin gelernt?",
+  "Wofür bist du heute dankbar?",
+  "Welcher Moment war heute leicht – und warum?",
+  "Was hat dich heute Kraft gekostet, und was gibt sie dir zurück?",
+  "Welche Frage aus einem Coaching geht dir nicht aus dem Kopf?",
+  "Was würdest du einer Freundin in deiner Situation sagen?",
+  "Wo warst du heute mutig?",
+  "Wovon träumst du gerade?",
+  "Was möchtest du morgen anders machen?",
+  "Welcher Gedanke aus deinem aktuellen Buch begleitet dich?",
+  "Wie hast du heute für dich gesorgt?",
+  "Was war heute schön mit den Kindern?"
+];
+/* Name des Kurzbefehls in der Kurzbefehle-App (änderbar unter Daten) */
+const SHORTCUT_NAME = "Coaching-Journal";
+/* Prompt für die Aktion „Modell verwenden“ – am Ende die Variable „Diktierter Text“ einsetzen */
+const SHORTCUT_PROMPT = `Du hilfst einer systemischen Coachin bei ihrem persönlichen Tagebuch. Fasse den diktierten Text unten auf Deutsch zusammen, in der Ich-Form und in ihren eigenen Worten. Erfinde nichts dazu.
+Antworte exakt in diesem Format und ohne weitere Sätze:
+ZUSAMMENFASSUNG:
+(2–3 Sätze)
+KERNPUNKTE:
+- (Punkt)
+- (Punkt)
+- (Punkt)
+STIMMUNG: (genau ein Wort aus: ruhig, gut, begeistert, stolz, berührt, aufgeregt)
+GEDANKE:
+(ein Satz, den ich mitnehmen möchte)
+
+Diktierter Text:
+`;
 /* Vorbelegung unter Daten → Persönlich (wird einmalig übernommen) */
 const PROFILE_DEFAULTS = { name: "Maria", start: "2023-10-01" };
 

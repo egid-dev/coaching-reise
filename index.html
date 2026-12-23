@@ -27,7 +27,7 @@
 </div>
 
 <header>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-name">Maria Sicheneder</span></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-name">Maria Sicheneder</span><button class="gear" data-act="tab" data-t="se" aria-label="Einstellungen & Daten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
   <div class="eyebrow">Meilensteine · Challenges · Wachstum</div>
   <h1 id="greet">Meine <em>Coaching</em>-Reise</h1>
   <p id="sub">Lade …</p>
@@ -46,6 +46,12 @@
     <div id="msList"></div>
   </section>
 
+  <section id="tab-jo" class="hidden">
+    <div class="row"><h2>Journal</h2><button class="btn sm" data-act="edit-jo">+ Neu</button></div>
+    <div id="joTop"></div>
+    <div class="row chips" id="joFilter"></div>
+    <div id="joList"></div>
+  </section>
   <section id="tab-ch" class="hidden">
     <div class="row"><h2>Challenges</h2><button class="btn sm" data-act="edit-ch">+ Neu</button></div>
     <div class="row chips" id="chFilter"></div>
@@ -70,6 +76,8 @@
       <div class="card"><h3>👤 Persönlich</h3><label for="nameIn">Dein Vorname</label><input id="nameIn" placeholder="z. B. Maria" autocomplete="given-name">
         <label for="startIn">Start der Selbständigkeit</label><div class="datef"><span class="datef-v ph">Datum wählen</span><input id="startIn" type="date" aria-label="Start der Selbständigkeit"></div>
         <div class="row"><button class="btn" data-act="save-profile">Speichern</button></div></div>
+      <div class="card"><h3>🎙️ Journal-Kurzbefehl</h3><p class="mut">Name des Kurzbefehls in der Kurzbefehle-App – muss genau übereinstimmen.</p><label for="scIn">Kurzbefehl</label><input id="scIn" placeholder="Coaching-Journal" autocapitalize="off">
+        <div class="row"><button class="btn" data-act="save-sc">Speichern</button><button class="btn sec" data-act="sc-help">Anleitung</button></div></div>
       <div class="card"><h3>💾 Backup</h3><p class="mut">Alle Daten liegen nur auf diesem Gerät. Erstelle regelmäßig ein Backup und speichere es z. B. in iCloud Drive.</p><p class="mut" id="lastBackup"></p>
         <div class="row"><button class="btn" data-act="export">Backup exportieren</button><button class="btn sec" data-act="click" data-target="jsonIn">Backup importieren</button></div>
         <input type="file" id="jsonIn" accept=".json,application/json" class="hidden"></div>
@@ -86,9 +94,9 @@
 <nav class="tabbar">
   <button data-act="tab" data-t="fo" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19 13 11"/></svg>Fortschritt</button>
   <button data-act="tab" data-t="ms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Meilensteine</button>
+  <button data-act="tab" data-t="jo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z"/><path d="M6 19a2 2 0 0 1 2-2h11M10 8h5M10 11h5"/></svg>Journal</button>
   <button data-act="tab" data-t="ch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-3-7-7 0-4 3-6 4-10 2 2 3 4 3 6 1-1 2-2 2-4 3 2 5 5 5 8 0 4-3 7-7 7z"/></svg>Challenges</button>
   <button data-act="tab" data-t="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-7M12 20V5M18 20v-10"/></svg>Stats</button>
-  <button data-act="tab" data-t="se"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Daten</button>
 </nav>
 
 <div id="gift" class="hidden"></div>

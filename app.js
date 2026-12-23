@@ -6,12 +6,12 @@
    - Neue Felder: SCHEMA_VERSION erhöhen + normalizeMs/normalizeCh ergänzen.
    - Inhalte (Meilensteine/Challenges) in data.js pflegen.
    ========================================================= */
-const APP_VERSION = "2.4.0";
-const SCHEMA_VERSION = 2;
+const APP_VERSION = "2.5.0";
+const SCHEMA_VERSION = 3;
 const DEMO = new URLSearchParams(location.search).has("demo");
 const DB_NAME = DEMO ? "coaching-journey-demo" : "coaching-journey";
 const DB_VERSION = 1;
-const STORES = ["milestones", "challenges", "stats", "meta"];
+const STORES = ["milestones", "challenges", "stats", "meta", "journal"];
 
 const METRICS = [{k:"followers",l:"LinkedIn Follower",s:"Follower",g:"LinkedIn"},{k:"connections",l:"LinkedIn Kontakte",s:"Kontakte",g:"LinkedIn"},
   {k:"impressions",l:"LinkedIn Impressionen",s:"Impressionen",g:"LinkedIn"},{k:"profileViews",l:"Profilaufrufe",s:"Profilaufrufe",g:"LinkedIn"},
@@ -22,7 +22,7 @@ const BOOK_CAT = "Gelesene Bücher";
 /* Level: bewusst ansteigende Abstände – die oberen Stufen brauchen echte Ausdauer */
 const LEVELS = [[0,"🌰","Samenkorn"],[400,"🌱","Keimling"],[1000,"🌿","Sprössling"],[1800,"🪴","Wurzeln schlagen"],[2800,"🌳","Junger Baum"],
   [4000,"🌷","Knospe"],[5500,"🌸","Blüte"],[7500,"🍎","Erste Früchte"],[10000,"🧺","Reiche Ernte"],[13000,"🏡","Eigener Garten"],[17000,"🌲","Wald"],[22000,"🏔️","Weitblick"]];
-const XP = {ms: 100, book: 50, refl: 25, step: 2, period: 25, goal: 100, stat: 5};
+const XP = {ms: 100, book: 50, refl: 25, step: 2, period: 25, goal: 100, stat: 5, journal: 10, ritual: 25};
 const MOODS = [["😌","ruhig"],["🙂","gut"],["🤩","begeistert"],["💪","stolz"],["🥹","berührt"],["😅","aufgeregt"]];
 const TYPE_LABEL = {goal:"Ziel", weekly:"Wöchentlich", monthly:"Monatlich"};
 
@@ -62,13 +62,13 @@ function toast(msg, ms = 3200) { const t = $("toast"); t.textContent = msg; t.cl
 /* ---------- IndexedDB ---------- */
 let db;
 function openDB() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, DB_VERSION);
-    r.onupgradeneeded = e => { const d = r.result;
-      if (e.oldVersion < 1) STORES.forEach(s => { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath: s === "meta" ? "key" : "id"}); });
-    };
+  const go = v => new Promise((res, rej) => {
+    const r = v ? indexedDB.open(DB_NAME, v) : indexedDB.open(DB_NAME);
+    r.onupgradeneeded = () => { const d = r.result;
+      STORES.forEach(s => { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath: s === "meta" ? "key" : "id"}); }); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
+  return go(0).then(d => { if (STORES.every(s => d.objectStoreNames.contains(s))) return d; const v = d.version + 1; d.close(); return go(v); });
 }
 function tx(store, mode, fn) {
   return new Promise((res, rej) => { const t = db.transaction(store, mode), out = fn(t.objectStore(store));
@@ -101,6 +101,7 @@ function migrateBackup(d) {
   d.milestones = (d.milestones || []).map(normalizeMs);
   d.challenges = (d.challenges || []).map(normalizeCh);
   d.stats = d.stats || [];
+  if (Array.isArray(d.journal)) d.journal = d.journal.map(normalizeJo);
   d.schemaVersion = SCHEMA_VERSION;
   return d;
 }
@@ -153,7 +154,7 @@ async function applyProfileDefaults() {
 }
 
 /* ---------- State ---------- */
-let MS = [], CH = [], ST = [], LOG = [], PROFILE = {name:"", start:""}, REDEEMED = {};
+let MS = [], CH = [], ST = [], LOG = [], PROFILE = {name:"", start:""}, REDEEMED = {}, JO = [], VISION = null, SC_NAME = "Coaching-Journal", joFilter = "all";
 let msFilter = "all", catFilter = "", chFilter = "all", remOpen = false;
 async function logActivity() { LOG.push(today()); if (LOG.length > 5000) LOG = LOG.slice(-5000); await setMeta("activity", LOG); }
 async function loadAll() {
@@ -162,6 +163,8 @@ async function loadAll() {
   LOG = await getMeta("activity", []);
   PROFILE = {name: await getMeta("name", ""), start: await getMeta("start", "")};
   REDEEMED = await getMeta("rewardsRedeemed", {}) || {};
+  JO = (await all("journal")).map(normalizeJo); VISION = await getMeta("vision", null);
+  SC_NAME = await getMeta("shortcutName", "") || (typeof SHORTCUT_NAME !== "undefined" ? SHORTCUT_NAME : "Coaching-Journal");
   renderAll();
 }
 
@@ -210,6 +213,8 @@ function xpEvents() {
       if (!done && c.current >= c.target) ev.push(["", XP.goal]);
     }
   }
+  new Set(JO.filter(j => j.type !== "sunday").map(j => j.date)).forEach(d => ev.push([d, XP.journal]));
+  JO.filter(j => j.type === "sunday").forEach(j => ev.push([j.date || j.week, XP.ritual]));
   return ev;
 }
 function xp() { return Math.max(0, xpEvents().reduce((a, e) => a + e[1], 0)); }
@@ -263,7 +268,7 @@ function rewardsDlg() {
 /* ---------- Aktivität ---------- */
 function activityDates() {
   const h = []; CH.forEach(c => c.history.forEach(x => { if (x.n > 0) h.push(x.d); }));
-  return [...LOG, ...MS.filter(m => m.status === "erreicht" && m.date).map(m => m.date), ...ST.map(s => s.date), ...h];
+  return [...LOG, ...MS.filter(m => m.status === "erreicht" && m.date).map(m => m.date), ...ST.map(s => s.date), ...h, ...JO.map(j => j.date)];
 }
 function weekStreak() {
   const weeks = new Set(activityDates().map(weekStart)); let w = weekStart(today()), n = 0;
@@ -318,7 +323,8 @@ function badges() {
     ["📊","Zahlenmensch","5 Stats-Einträge",ST.length,5],["📣","Sichtbar","alle Sichtbarkeits-Meilensteine",sv,sn || 1],
     ["💼","Unternehmerin","alle Business-Meilensteine",bv,bn || 1],["🎓","Studium","alle Studium-Meilensteine",uv,un || 1],
     ["📖","Leseratte","5 Bücher gelesen",bk,5],["📚","Bücherwurm","15 Bücher gelesen",bk,15],
-    ["🌲","Wald","Level „Wald“ erreicht",L.i + 1,LEVELS.length - 1],[LEVELS[LEVELS.length-1][1],"Weitblick","höchstes Level",L.i + 1,LEVELS.length]];
+    ["📓","Tagebuch","10 Journal-Einträge",JO.filter(j => j.type !== "sunday").length,10],["🕯️","Sonntagskind","4 Sonntagsrituale",JO.filter(j => j.type === "sunday").length,4],
+    ["🖼️","Visionärin","Vision Board mit 5 Bausteinen",((VISION || {}).items || []).length,5],["🌲","Wald","Level „Wald“ erreicht",L.i + 1,LEVELS.length - 1],[LEVELS[LEVELS.length-1][1],"Weitblick","höchstes Level",L.i + 1,LEVELS.length]];
   const ok = b => b[3] >= b[4], n = B.filter(ok).length;
   return `<p class="mut">${n} von ${B.length} freigeschaltet</p><div class="badges">${B.map(b => `<div class="bdg ${ok(b) ? "" : "lock"}"><span class="e">${b[0]}</span><span class="t">${b[1]}</span><small>${b[2]}</small>
     ${ok(b) ? "" : `<div class="bprog"><i style="width:${Math.min(100, b[3] / b[4] * 100)}%"></i></div><small class="num">${fmtN(Math.min(b[3], b[4]))} / ${fmtN(b[4])}</small>`}</div>`).join("")}</div>`;
@@ -352,7 +358,7 @@ function levelCard() {
 }
 function levelInfo() {
   const L = level(xp());
-  const rows = [["🏁 Meilenstein erreicht", "+" + XP.ms], ["✦ Wichtiger Meilenstein", "+200"], ["✦✦ Großer Erfolg (z. B. erstes bezahltes Coaching)", "+350"], ["✦✦✦ Durchbruch (Bachelor, eigenes Buch)", "+500"], ["📖 Buch gelesen", "+" + XP.book], ["🪞 Reflexion festgehalten", "+" + XP.refl],
+  const rows = [["🏁 Meilenstein erreicht", "+" + XP.ms], ["✦ Wichtiger Meilenstein", "+200"], ["✦✦ Großer Erfolg (z. B. erstes bezahltes Coaching)", "+350"], ["✦✦✦ Durchbruch (Bachelor, eigenes Buch)", "+500"], ["📖 Buch gelesen", "+" + XP.book], ["🪞 Reflexion festgehalten", "+" + XP.refl], ["📓 Journal-Eintrag (1× pro Tag)", "+" + XP.journal], ["🕯️ Sonntagsritual", "+" + XP.ritual],
     ["➕ Challenge-Schritt", "+" + XP.step], ["🔥 Woche/Monat geschafft", "+" + XP.period], ["🏆 Ziel-Challenge geschafft", "+" + XP.goal], ["📊 Stats-Eintrag", "+" + XP.stat]];
   openDlg(`<h3>So wächst dein <em>Garten</em></h3><p class="mut">Punkte gibt es für alles, was dich voranbringt. Wichtige Meilensteine zählen mehr. Die Abstände zwischen den Level werden größer – und für jedes neue Level gibt es eine Belohnung von Egid ❤️</p>
     <div class="list">${rows.map(r => `<div class="li"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join("")}</div>
@@ -387,6 +393,8 @@ function renderDash() {
     <button class="btn sm" data-act="achieve" data-id="${nextM.id}">Geschafft!</button></div></div>` : `<div class="card"><span class="lbl">Nächster Meilenstein</span><p>Alles erreicht! 🎉 Zeit für neue Ziele.</p></div>`;
   const streak = weekStreak();
   $("dash").innerHTML = `${hero}
+    ${focusCard()}
+    ${visionCard()}
     <h2 class="sec-t">Dein <em>Wachstum</em></h2>
     ${levelCard()}
     ${rewardsCard()}
@@ -406,6 +414,241 @@ function renderDash() {
   animateRings();
 }
 
+/* ---------- Journal ---------- */
+function normalizeJo(j) {
+  return Object.assign({type:"day", date: today(), week:"", prompt:"", mood:"", text:"", summary:"", points:[], takeaway:"", photo:"",
+    good:"", letgo:"", grateful:"", focus:"", createdAt: Date.now()}, j);
+}
+const moodLabel = e => (MOODS.find(x => x[0] === e) || ["", ""])[1];
+function todaysPrompt() {
+  const P = typeof JOURNAL_PROMPTS !== "undefined" && JOURNAL_PROMPTS.length ? JOURNAL_PROMPTS : ["Was beschäftigt dich heute?"];
+  return P[((daysBetween("2024-01-01", today()) % P.length) + P.length) % P.length];
+}
+/* Antwort des Kurzbefehls auslesen (ZUSAMMENFASSUNG / KERNPUNKTE / STIMMUNG / GEDANKE / DIKTAT) */
+function parseDictation(raw) {
+  const out = {text:"", summary:"", points:[], mood:"", takeaway:""};
+  const s = String(raw || "").replace(/\r/g, "").trim(); if (!s) return out;
+  const re = /^[\s#*]*(ZUSAMMENFASSUNG|KERNPUNKTE|STIMMUNG|GEDANKE|DIKTAT)[\s*]*:[\s*]*/i;
+  const buf = {}; let cur = "PRE", found = false;
+  for (const line of s.split("\n")) { const m = line.match(re);
+    if (m) { cur = m[1].toUpperCase(); found = true; buf[cur] = buf[cur] || []; const rest = line.slice(m[0].length); if (rest.trim()) buf[cur].push(rest); }
+    else (buf[cur] = buf[cur] || []).push(line); }
+  if (!found) { out.text = s; return out; }
+  const j = k => (buf[k] || []).join("\n").trim();
+  out.summary = j("ZUSAMMENFASSUNG"); out.takeaway = j("GEDANKE"); out.text = j("DIKTAT") || j("PRE");
+  out.points = (buf.KERNPUNKTE || []).map(l => l.replace(/^\s*([-•*–]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+  const md = j("STIMMUNG").toLowerCase(), mm = MOODS.find(x => md === x[1]) || MOODS.find(x => md.includes(x[1]) || md.includes(x[0]));
+  out.mood = mm ? mm[0] : "";
+  return out;
+}
+const DICT = "cj-dictating";
+function startDictation() {
+  try { localStorage.setItem(DICT, String(Date.now())); } catch (e) {}
+  location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(SC_NAME);
+  setTimeout(renderJO, 800);
+}
+function dictationPending() { try { const t = +localStorage.getItem(DICT); return !!t && Date.now() - t < 30 * 60 * 1000; } catch (e) { return false; } }
+function clearDictation() { try { localStorage.removeItem(DICT); } catch (e) {} }
+function showDictationReturn() {
+  if (!dictationPending() || overlayOpen() || $("dlg").open) return;
+  goTab("jo");
+  openDlg(`<div class="eyebrow">Journal</div><h3>Willkommen <em>zurück</em></h3>
+    <p>Dein Diktat liegt bereit. Tippe auf „Übernehmen“ – iOS fragt eventuell kurz nach „Einfügen“.</p>
+    <div class="dlg-actions"><button class="btn sec" value="cancel" formnovalidate>Später</button><button type="button" class="btn" data-act="jo-paste">Übernehmen</button></div>`, async () => {});
+}
+async function pasteDictation() {
+  let txt = "";
+  try { if (navigator.clipboard && navigator.clipboard.readText) txt = await navigator.clipboard.readText(); } catch (e) {}
+  clearDictation(); renderJO();
+  if (!txt || !txt.trim()) return pasteFallback();
+  editJournal(null, parseDictation(txt));
+}
+function pasteFallback() {
+  openDlg(`<h3>Diktat <em>einfügen</em></h3><p class="mut">Halte im Feld gedrückt und tippe auf „Einfügen“.</p>
+    <textarea name="raw" style="min-height:180px"></textarea>${btns(false, "Übernehmen")}`,
+  async fd => { const r = (fd.get("raw") || "").trim(); if (!r) return false; setTimeout(() => editJournal(null, parseDictation(r)), 60); });
+}
+function editJournal(id, pre) {
+  const ex = JO.find(x => x.id === id), isNew = !ex;
+  const j = ex ? normalizeJo(Object.assign({}, ex)) : normalizeJo(Object.assign({id: uid(), date: today()}, pre || {}));
+  const dict = !!(j.summary || j.points.length || j.takeaway);
+  const fText = `<textarea name="text" style="min-height:${dict ? 120 : 160}px" placeholder="Schreib einfach drauflos – oder tippe auf das Mikrofon deiner Tastatur …">${esc(j.text)}</textarea>`;
+  const fSum = `<label>Zusammenfassung</label><textarea name="summary" style="min-height:70px" placeholder="In 2–3 Sätzen …">${esc(j.summary)}</textarea>
+    <label>Kernpunkte (eine Zeile pro Punkt)</label><textarea name="points" style="min-height:70px">${esc(j.points.join("\n"))}</textarea>
+    <label>Gedanke zum Mitnehmen</label><input name="takeaway" value="${esc(j.takeaway)}">`;
+  openDlg(`<div class="eyebrow">${isNew ? (dict ? "Dein Diktat" : "Neuer Eintrag") : fmtLong(j.date)}</div><h3>Mein <em>Journal</em></h3>
+    ${j.prompt ? `<p class="jo-q">${esc(j.prompt)}</p><input type="hidden" name="prompt" value="${esc(j.prompt)}">` : ""}
+    <label>Datum</label>${dateField("date", j.date, "", true)}
+    <label>Wie geht es dir?</label>${moodPicker(j.mood)}
+    ${dict ? `${fSum}<details class="more"><summary>Ganzes Diktat</summary>${fText}</details>`
+           : `<label>Was beschäftigt dich?</label>${fText}<details class="more"><summary>Zusammenfassung & Kernpunkte (optional)</summary>${fSum}</details>`}
+    ${photoField(j)}${btns(!isNew)}`,
+  async (fd, act) => {
+    if (act === "del") { await del("journal", j.id); return loadAll(); }
+    const before = level(xp()).i, firstToday = !JO.some(x => x.type !== "sunday" && x.date === (fd.get("date") || today()) && x.id !== j.id);
+    Object.assign(j, {date: fd.get("date") || today(), mood: fd.get("mood") || "", text: (fd.get("text") || "").trim(), summary: (fd.get("summary") || "").trim(),
+      points: (fd.get("points") || "").split("\n").map(s => s.replace(/^\s*[-•*–]\s*/, "").trim()).filter(Boolean), takeaway: (fd.get("takeaway") || "").trim()});
+    if (!j.text && !j.summary && !j.points.length && !j.takeaway) { alert("Der Eintrag ist noch leer."); return false; }
+    if (fd.get("photoRemove")) j.photo = "";
+    const f = fd.get("photoFile"); if (f && f.size) { try { j.photo = await resizeImage(f); } catch (e) { alert(e.message); } }
+    await put("journal", j);
+    if (isNew) { await logActivity(); toast(`📓 Eintrag gespeichert${firstToday ? ` · +${XP.journal} Punkte` : ""}`); }
+    await loadAll(); levelCheck(before);
+  });
+}
+/* ---------- Sonntagsritual ---------- */
+const hasRitual = w => JO.some(j => j.type === "sunday" && j.week === w);
+function ritualWeek() { const w = weekStart(today()); return new Date().getDay() === 1 && !hasRitual(addDays(w, -7)) ? addDays(w, -7) : w; }
+function ritualStreak() { let w = weekStart(today()), n = 0; if (!hasRitual(w)) w = addDays(w, -7); while (hasRitual(w) && n < 520) { n++; w = addDays(w, -7); } return n; }
+function weekStats(w) {
+  const end = addDays(w, 6), inW = d => d && d >= w && d <= end;
+  return {ms: MS.filter(m => m.status === "erreicht" && inW(m.date)), pts: Math.max(0, xpEvents().filter(e => inW(e[0])).reduce((a, e) => a + e[1], 0)),
+    days: new Set(activityDates().filter(inW)).size, jo: JO.filter(j => j.type !== "sunday" && inW(j.date)),
+    ch: CH.filter(c => c.type === "weekly").map(c => [c, periodCount(c, w)])};
+}
+function ritualCard() {
+  const w = ritualWeek(), done = hasRitual(w), dow = new Date().getDay(), st = ritualStreak();
+  const txt = done ? "✓ Für diese Woche erledigt – schön, dass du dir die Zeit genommen hast."
+    : dow === 0 ? "Heute ist Sonntag – Zeit für deinen Wochenrückblick."
+    : w !== weekStart(today()) ? "Dein Rückblick auf letzte Woche ist noch offen."
+    : "Am Sonntag wartet dein Wochenrückblick – du kannst auch jetzt schon starten.";
+  return `<div class="card ritual ${dow === 0 && !done ? "now" : ""}"><div class="row" style="margin:0"><span class="rit-ic">🕯️</span><div style="flex:1"><span class="lbl">Sonntagsritual</span><h3 style="margin:2px 0 0">Deine <em>Woche</em></h3></div>${st ? `<span class="badge ok">🔥 ${st} ${plural(st, "Woche", "Wochen")}</span>` : ""}</div>
+    <p class="mut">${txt}</p><button class="btn ${done ? "sec" : ""} sm" data-act="ritual" data-w="${w}">${done ? "Ansehen" : "Ritual starten"}</button></div>`;
+}
+function ritualDlg(w) {
+  const ex = JO.find(j => j.type === "sunday" && j.week === w);
+  const r = ex ? normalizeJo(Object.assign({}, ex)) : normalizeJo({id: uid(), type: "sunday", week: w, date: today()}), S = weekStats(w);
+  const V = (VISION || {}).items || [];
+  openDlg(`<div class="eyebrow">Sonntagsritual · ${fmtShort(w)} – ${fmtShort(addDays(w, 6))}</div><h3>Deine <em>Woche</em></h3>
+    <div class="yr"><div><b>${S.ms.length}</b><span class="lbl">Meilensteine</span></div><div><b>+${fmtN(S.pts)}</b><span class="lbl">Punkte</span></div><div><b>${S.days}</b><span class="lbl">aktive Tage</span></div></div>
+    ${S.ms.length ? `<div class="list">${S.ms.map(m => `<div class="li"><span>${esc(m.icon)} ${esc(m.title)}</span><b class="mut">${fmtShort(m.date)}</b></div>`).join("")}</div>` : ""}
+    ${S.ch.length ? `<div class="list">${S.ch.map(([c, n]) => `<div class="li"><span>${n >= c.target ? "✅" : "◻️"} ${esc(c.title)}</span><b class="num">${n}/${c.target}</b></div>`).join("")}</div>` : ""}
+    ${S.jo.length ? `<p class="mut">${S.jo.length} Journal-${plural(S.jo.length, "Eintrag", "Einträge")}${S.jo.some(j => j.mood) ? " · Stimmungen: " + S.jo.map(j => j.mood).filter(Boolean).join(" ") : ""}</p>` : ""}
+    ${V.length ? `<div class="vstrip">${visionTiles(V, 4)}</div><p class="mut" style="text-align:center;margin-top:6px">Erinnere dich an dein Warum.</p>` : ""}
+    <label>Was lief diese Woche gut?</label><textarea name="good" style="min-height:70px">${esc(r.good)}</textarea>
+    <label>Was darf ich loslassen?</label><textarea name="letgo" style="min-height:60px">${esc(r.letgo)}</textarea>
+    <label>Wofür bin ich dankbar?</label><textarea name="grateful" style="min-height:60px">${esc(r.grateful)}</textarea>
+    <label>Mein Fokus für die nächste Woche</label><input name="focus" value="${esc(r.focus)}" placeholder="Ein Satz, der dich durch die Woche trägt">
+    <label>Wie fühlt sich die Woche an?</label>${moodPicker(r.mood)}
+    ${btns(!!ex, ex ? "Speichern" : "Ritual abschließen")}`,
+  async (fd, act) => {
+    if (act === "del") { await del("journal", r.id); return loadAll(); }
+    const before = level(xp()).i;
+    Object.assign(r, {good: (fd.get("good") || "").trim(), letgo: (fd.get("letgo") || "").trim(), grateful: (fd.get("grateful") || "").trim(), focus: (fd.get("focus") || "").trim(), mood: fd.get("mood") || ""});
+    if (!r.good && !r.letgo && !r.grateful && !r.focus) { alert("Beantworte mindestens eine Frage."); return false; }
+    await put("journal", r);
+    if (!ex) { await logActivity(); confetti(40); toast(`🕯️ Ritual abgeschlossen · +${XP.ritual} Punkte`); }
+    await loadAll(); levelCheck(before);
+  });
+}
+function focusCard() {
+  const w = weekStart(today()), r = JO.filter(j => j.type === "sunday" && j.focus && j.week >= addDays(w, -7)).sort((a, b) => b.week.localeCompare(a.week))[0];
+  return r ? `<div class="card focus" data-act="ritual" data-w="${r.week}"><span class="lbl">Dein Fokus für diese Woche</span><p>${esc(r.focus)}</p></div>` : "";
+}
+/* ---------- Journal-Ansicht ---------- */
+function joCard(j) {
+  if (j.type === "sunday") return `<div class="card jo sun" data-act="ritual" data-w="${j.week}"><div class="jo-h"><span class="lbl">🕯️ Sonntagsritual · ${fmtShort(j.week)} – ${fmtShort(addDays(j.week, 6))}</span>${j.mood ? `<span>${j.mood}</span>` : ""}</div>
+    ${[["Gut lief", j.good], ["Loslassen", j.letgo], ["Dankbar für", j.grateful]].filter(x => x[1]).map(x => `<p><b>${x[0]}:</b> ${esc(x[1])}</p>`).join("")}
+    ${j.focus ? `<blockquote>${esc(j.focus)}</blockquote>` : ""}</div>`;
+  const body = j.summary || (j.text.length > 260 ? j.text.slice(0, 257) + " …" : j.text);
+  return `<div class="card jo" data-act="edit-jo" data-id="${j.id}"><div class="jo-h"><span class="lbl">${fmtLong(j.date)}</span>${j.mood ? `<span title="${moodLabel(j.mood)}">${j.mood}</span>` : ""}</div>
+    ${j.prompt ? `<div class="jo-q">${esc(j.prompt)}</div>` : ""}${body ? `<p>${esc(body)}</p>` : ""}
+    ${j.points.length ? `<ul>${j.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+    ${j.takeaway ? `<blockquote>${esc(j.takeaway)}</blockquote>` : ""}${j.photo ? `<img class="thumb" src="${j.photo}" alt="">` : ""}</div>`;
+}
+function renderJO() {
+  if (!$("joTop")) return;
+  const pend = dictationPending();
+  $("joTop").innerHTML = `${pend ? `<div class="banner"><span>🎙️ Diktat fertig? Dann hier übernehmen.</span><button class="btn sm" data-act="jo-paste">Übernehmen</button></div>` : ""}
+    <div class="card jo-start"><button class="jo-mic" data-act="jo-dictate" aria-label="Diktat starten"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <h3>Sprich einfach <em>los</em></h3><p class="mut">Ein Tipp startet dein Diktat. Dein iPhone fasst es zusammen – lokal auf dem Gerät.</p>
+      <div class="row" style="justify-content:center;margin-bottom:0"><button class="btn sec sm" data-act="edit-jo">✍️ Schreiben</button><button class="btn sec sm" data-act="jo-paste">📋 Einfügen</button></div>
+      <button class="btn link" data-act="sc-help">Kurzbefehl einrichten</button></div>
+    <div class="card jo-impuls" data-act="jo-prompt"><span class="lbl">Impuls für heute</span><p>${esc(todaysPrompt())}</p><span class="mut">Tippen, um darüber zu schreiben ›</span></div>
+    ${ritualCard()}`;
+  $("joFilter").innerHTML = [["all", "Alle"], ["day", "Tagebuch"], ["sunday", "Sonntagsrituale"]]
+    .map(([k, l]) => `<button data-act="jof" data-f="${k}" class="${joFilter === k ? "active" : ""}">${l}</button>`).join("");
+  const list = JO.filter(j => joFilter === "all" || (joFilter === "sunday" ? j.type === "sunday" : j.type !== "sunday"))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.createdAt - a.createdAt);
+  let html = "", last = "";
+  list.forEach(j => { const m = (j.date || "").slice(0, 7); if (m !== last) { html += `<h3 class="cathead">${parse(m + "-01").toLocaleDateString("de-DE", {month: "long", year: "numeric"})}</h3>`; last = m; } html += joCard(j); });
+  $("joList").innerHTML = html || `<div class="empty">Dein Journal ist noch leer. Tippe auf das Mikrofon und erzähl, was dich heute bewegt.</div>`;
+}
+/* ---------- Kurzbefehl-Anleitung ---------- */
+const scPrompt = () => typeof SHORTCUT_PROMPT !== "undefined" ? SHORTCUT_PROMPT : "";
+async function copyPrompt() { try { await navigator.clipboard.writeText(scPrompt()); toast("Prompt kopiert ✅"); } catch (e) { toast("Bitte im Feld markieren und kopieren."); } }
+function scHelp() {
+  openDlg(`<div class="eyebrow">Einmal einrichten</div><h3>Dein <em>Journal</em>-Kurzbefehl</h3>
+    <p class="mut">Der Kurzbefehl nimmt dein Diktat auf, lässt es von der Apple-KI auf dem iPhone zusammenfassen und legt alles in die Zwischenablage. Zurück in der App tippst du auf „Übernehmen“.</p>
+    <ol class="steps-ol">
+      <li>App <b>Kurzbefehle</b> öffnen → <b>+</b> → Name: <b>${esc(SC_NAME)}</b> (genau so).</li>
+      <li>Aktion <b>„Text diktieren“</b> hinzufügen. Sprache: Deutsch · Beenden: „Nach Pause“ oder „Bei Tippen“.</li>
+      <li>Aktion <b>„Modell verwenden“</b> (Apple Intelligence) → Modell <b>„Auf dem Gerät“</b>. Prompt unten einfügen und am Ende die Variable <b>„Diktierter Text“</b> einsetzen.</li>
+      <li>Aktion <b>„Text“</b>: Variable <b>„Antwort“</b>, neue Zeile, <b>DIKTAT:</b>, neue Zeile, Variable <b>„Diktierter Text“</b>.</li>
+      <li>Aktion <b>„In Zwischenablage kopieren“</b> (Eingabe: Text).</li>
+      <li>Optional: <b>„Mitteilung anzeigen“</b> → „Fertig – zurück zur Coaching-Reise“.</li>
+    </ol>
+    <label>Prompt für „Modell verwenden“</label><textarea readonly style="min-height:200px;font-size:13px">${esc(scPrompt())}</textarea>
+    <div class="row"><button type="button" class="btn sec sm" data-act="sc-copy">Prompt kopieren</button><button type="button" class="btn sm" data-act="jo-dictate">Kurzbefehl testen</button></div>
+    <p class="mut">Tipp: Unter Einstellungen → Action-Taste → Kurzbefehl kannst du das Journal auch direkt per Taste starten. Bei sehr langen Diktaten im Kurzbefehl auf „Private Cloud Compute“ umstellen.</p>
+    ${closeBar()}`, async () => {});
+}
+/* ---------- Vision Board ---------- */
+function visionTiles(items, max) {
+  return items.slice(0, max).map(it => it.photo ? `<div class="vt img"><img src="${it.photo}" alt=""></div>`
+    : `<div class="vt txt ${(it.text || "").length > 38 ? "w2" : ""}">${it.icon ? `<span class="vt-ic">${esc(it.icon)}</span>` : ""}<span>${esc(it.text)}</span></div>`).join("");
+}
+function visionCard() {
+  const V = VISION || {}, items = V.items || [];
+  if (!items.length) return `<div class="card vision" style="margin-top:12px"><span class="lbl">Dein Vision Board</span><h3 style="margin:6px 0">Wohin soll deine <em>Reise</em> gehen?</h3>
+    <p class="mut">Sammle Bilder und Sätze, die dein Ziel lebendig machen – deine Praxis, dein Retreat, dein Buch.</p><button class="btn sm" data-act="vision">Vision Board gestalten</button></div>`;
+  return `<div class="card vision" data-act="vision" style="margin-top:12px;cursor:pointer"><div class="row" style="margin:0 0 12px"><div style="flex:1;min-width:0"><span class="lbl">Dein Vision Board${V.year ? " · " + esc(V.year) : ""}</span>
+    <h3 style="margin:2px 0 0">${esc(V.title || "Meine Vision")}</h3></div><span class="chev">›</span></div><div class="vgrid">${visionTiles(items, 9)}</div></div>`;
+}
+function visionDlg() {
+  const V = Object.assign({title: "", year: "", items: []}, VISION || {});
+  openDlg(`<div class="eyebrow">Vision Board</div><h3>Deine <em>Vision</em></h3>
+    <p class="mut">Bilder und Sätze, die dich an dein Warum erinnern. Formuliere so, als wäre es schon wahr.</p>
+    <div class="vhead"><div><label>Titel</label><input name="title" value="${esc(V.title)}" placeholder="z. B. Mein Leben als Coachin"></div><div><label>Bis</label><input name="year" inputmode="numeric" maxlength="4" value="${esc(V.year)}" placeholder="2028"></div></div>
+    <label>Deine Bausteine</label>
+    <div class="vedit">${V.items.map(it => `<label class="ve">${it.photo ? `<img src="${it.photo}" alt="">` : `<span class="ve-t">${esc(it.icon || "")} ${esc(it.text)}</span>`}<span class="ve-x"><input type="checkbox" name="rm" value="${it.id}"> entfernen</span></label>`).join("") || `<p class="mut">Noch leer – leg los!</p>`}</div>
+    <label>Satz hinzufügen</label><div class="vadd"><input name="newIcon" placeholder="🌿" maxlength="4"><input name="newText" placeholder="z. B. Ich begleite Menschen in meiner eigenen Praxis"></div>
+    <label>Bilder hinzufügen</label><label class="btn tint photo-btn"><span data-itxt>📷 Bilder auswählen</span><input type="file" name="newImgs" accept="image/*" multiple class="vh"></label>
+    ${btns(false)}`,
+  async fd => {
+    V.title = (fd.get("title") || "").trim(); V.year = (fd.get("year") || "").trim();
+    const rm = new Set(fd.getAll("rm")); V.items = V.items.filter(it => !rm.has(it.id));
+    const t = (fd.get("newText") || "").trim(); if (t) V.items.push({id: uid(), text: t, icon: (fd.get("newIcon") || "").trim()});
+    for (const f of fd.getAll("newImgs")) if (f && f.size) { try { V.items.push({id: uid(), photo: await resizeImage(f, 800)}); } catch (e) {} }
+    await setMeta("vision", V); await loadAll(); toast("🖼️ Vision Board gespeichert");
+  });
+}
+document.addEventListener("change", e => { const i = e.target; if (i.name !== "newImgs" || !i.files) return; const s = i.parentElement.querySelector("[data-itxt]"); if (s) s.textContent = i.files.length ? `📷 ${i.files.length} ${plural(i.files.length, "Bild", "Bilder")} ausgewählt` : "📷 Bilder auswählen"; });
+/* ---------- Demo: Journal & Vision ---------- */
+async function seedDemoJournal() {
+  if (await getMeta("demoJournalSeeded", false)) return;
+  const t = today(), w = weekStart(t);
+  const E = [
+    {date: addDays(t, -1), mood: "🥹", summary: "Heute hatte ich ein Klarheitsgespräch, das mich sehr berührt hat. Meine Klientin hat zum ersten Mal ausgesprochen, was sie wirklich will.", points: ["Zuhören wirkt mehr als jede Frage", "Pausen aushalten lohnt sich", "Ich darf meinem Gespür vertrauen"], takeaway: "Wenn ich langsamer werde, passiert das Wichtigste.", text: "Also heute war wirklich besonders …"},
+    {date: addDays(t, -3), mood: "💪", prompt: "Worauf bist du heute stolz?", summary: "Ich habe meinen ersten Post über traumasensibles Coaching veröffentlicht. Die Resonanz war viel größer als gedacht.", points: ["Sichtbar sein ist weniger schlimm als befürchtet", "Drei neue Kontaktanfragen"], takeaway: "Meine Themen interessieren Menschen."},
+    {date: addDays(t, -6), mood: "😌", text: "Ruhiger Tag. Morgens Statistik gelernt, nachmittags mit den Kindern im Park. Ich merke, wie gut mir diese Mischung tut."},
+    {date: addDays(t, -10), mood: "😅", summary: "Die Klausur in Modul 2 rückt näher und ich bin nervös. Gleichzeitig habe ich einen guten Lernplan.", points: ["Jeden Tag 45 Minuten", "Altklausuren durchgehen"], takeaway: "Schritt für Schritt."},
+    {date: addDays(t, -15), mood: "🤩", prompt: "Wovon träumst du gerade?", summary: "Ich habe eine Idee für ein Retreat am See: drei Tage, kleine Gruppe, Natur und Neuorientierung.", points: ["Max. 8 Teilnehmerinnen", "Location am Ammersee prüfen"], takeaway: "Ich will Räume schaffen, in denen Menschen durchatmen."}
+  ];
+  for (const e of E) await put("journal", normalizeJo(Object.assign({id: uid()}, e)));
+  const R = [
+    {week: addDays(w, -7), good: "Zwei schöne Coachings und eine gute Lernwoche.", letgo: "Den Perfektionismus bei meiner Website.", grateful: "Für Egid, der mir den Rücken freihält.", focus: "Klausurvorbereitung mit Ruhe und Pausen.", mood: "😌"},
+    {week: addDays(w, -14), good: "Erster Post mit über 1.000 Impressionen!", letgo: "Die Sorge, was andere denken.", grateful: "Für die Nachrichten meiner Klientinnen.", focus: "Retreat-Idee konkretisieren.", mood: "🤩"},
+    {week: addDays(w, -21), good: "Neue Kooperation angestoßen.", letgo: "Zu viele Termine an einem Tag.", grateful: "Für einen freien Sonntag mit den Kindern.", focus: "Einen festen freien Tag einplanen.", mood: "🙂"}
+  ];
+  for (const r of R) await put("journal", normalizeJo(Object.assign({id: uid(), type: "sunday", date: addDays(r.week, 6)}, r)));
+  await setMeta("vision", {title: "Mein Leben als Coachin", year: "2028", items: [
+    {id: uid(), icon: "🏡", text: "Meine eigene Praxis – hell, ruhig, mit Blick ins Grüne"}, {id: uid(), icon: "🌄", text: "Zweimal im Jahr ein Retreat am See"},
+    {id: uid(), icon: "🎓", text: "Bachelor Psychologie"}, {id: uid(), icon: "📕", text: "Mein erstes Buch im Regal"},
+    {id: uid(), icon: "👨‍👩‍👧‍👦", text: "Freitags gehört die Zeit uns"}, {id: uid(), icon: "🤝", text: "Klientinnen kommen über Empfehlungen zu mir"}]});
+  await setMeta("demoJournalSeeded", true);
+}
+
 /* ---------- Erinnerungen ---------- */
 async function renderReminders() {
   const box = $("reminders"); const items = [];
@@ -413,6 +656,8 @@ async function renderReminders() {
   const lb = await getMeta("lastBackup", null);
   if (!DEMO && ((lb && Date.now() - lb > 30 * 864e5) || (!lb && (MS.some(m => m.status === "erreicht") || ST.length))))
     items.push(["💾 Zeit für ein Backup – das letzte ist länger als 30 Tage her (oder es gibt noch keins).", "export", "Backup erstellen"]);
+  if (new Date().getDay() === 0 && !JO.some(j => j.type === "sunday" && j.week === weekStart(today())))
+    items.push(["🕯️ Heute ist Sonntag – Zeit für dein Wochenritual.", "ritual", "Starten"]);
   if (dismissed !== today()) {
     const lastSt = ST.map(s => s.date).sort().pop(), inst = await getMeta("installed", today());
     if (lastSt ? daysSince(lastSt) >= 14 : daysSince(inst) >= 7) items.push([`📈 ${lastSt ? `Seit ${daysSince(lastSt)} Tagen` : "Noch"} keine Zahlen eingetragen.`, "edit-st", "Jetzt eintragen"]);
@@ -526,6 +771,7 @@ function drawChart(s, k) {
 }
 async function renderSettings() {
   $("ver").textContent = APP_VERSION + (DEMO ? " · Testmodus" : ""); $("schemaV").textContent = await getMeta("schemaVersion", SCHEMA_VERSION);
+  $("scIn").value = SC_NAME;
   $("nameIn").value = PROFILE.name; $("startIn").value = PROFILE.start; syncDate($("startIn"));
   const lb = await getMeta("lastBackup", null);
   $("lastBackup").textContent = lb ? "Letztes Backup: " + new Date(lb).toLocaleString("de-DE") : "Noch kein Backup erstellt.";
@@ -535,7 +781,7 @@ async function renderSettings() {
     $("storageInfo").textContent = t;
   } else $("storageInfo").textContent = "Speicherstatus nicht abfragbar – regelmäßige Backups empfohlen.";
 }
-function renderAll() { renderHeader(); renderDash(); renderMS(); renderCH(); renderST(); renderSettings(); renderReminders(); }
+function renderAll() { renderHeader(); renderDash(); renderMS(); renderJO(); renderCH(); renderST(); renderSettings(); renderReminders(); }
 
 /* ---------- Dialoge ---------- */
 function openDlg(html, onSave) {
@@ -544,7 +790,7 @@ function openDlg(html, onSave) {
     if (b && b.value === "save") { e.preventDefault(); if (await onSave(new FormData(f), "save") !== false) d.close(); }
     else if (b && b.value === "del") { e.preventDefault(); if (confirm("Wirklich löschen?")) { await onSave(null, "del"); d.close(); } }
   };
-  d.showModal(); d.scrollTop = 0;
+  if (!d.open) d.showModal(); d.scrollTop = 0;
 }
 const btns = (canDel, saveLabel = "Speichern", cancelLabel = "Abbrechen") => `<div class="dlg-actions">${canDel ? `<button class="btn dang" value="del">Löschen</button>` : ""}<span style="flex:1"></span><button class="btn sec" value="cancel" formnovalidate>${cancelLabel}</button><button class="btn" value="save">${saveLabel}</button></div>`;
 const closeBar = (label = "Schließen") => `<div class="dlg-actions"><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>${label}</button></div>`;
@@ -716,7 +962,7 @@ $("csvIn").onchange = async e => {
 async function exportData() {
   const meta = await all("meta");
   const data = {app: "coaching-journey", schemaVersion: SCHEMA_VERSION, appVersion: APP_VERSION, exportedAt: new Date().toISOString(),
-    milestones: await all("milestones"), challenges: await all("challenges"), stats: await all("stats"), meta: meta.filter(m => m.key !== "lastBackup")};
+    milestones: await all("milestones"), challenges: await all("challenges"), stats: await all("stats"), journal: await all("journal"), meta: meta.filter(m => m.key !== "lastBackup")};
   const name = `coaching-backup-${today()}.json`, blob = new Blob([JSON.stringify(data)], {type: "application/json"}), file = new File([blob], name, {type: "application/json"});
   try { if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], title: name});
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -730,6 +976,7 @@ async function importBackupFile(f) {
   d = migrateBackup(d);
   if (!confirm(`Backup vom ${new Date(d.exportedAt).toLocaleString("de-DE")} wiederherstellen?\nAktuelle Daten werden ersetzt.`)) return false;
   for (const s of ["milestones", "challenges", "stats"]) { await clear(s); for (const o of d[s]) await put(s, o); }
+  if (Array.isArray(d.journal)) { await clear("journal"); for (const o of d.journal) await put("journal", o); }
   const keepGift = await getMeta("giftOpened", false), keepOnb = await getMeta("onboarded", false), keepPD = await getMeta("profileDefaultsApplied", false), keepSeen = await getMeta("rewardSeen", -1);
   await clear("meta"); for (const m of d.meta || []) await put("meta", m);
   await setMeta("schemaVersion", SCHEMA_VERSION); await setMeta("seeded", true);
@@ -767,6 +1014,8 @@ function tourWelcome() {
       <div class="li"><span>🌱 <b>Fortschritt</b> – Tage, Level, Bereiche, Auszeichnungen</span></div>
       <div class="li"><span>🏁 <b>Meilensteine</b> – abhaken, reflektieren, Bücher, Tagebuch</span></div>
       <div class="li"><span>🔥 <b>Challenges</b> – Routinen pro Woche und Monat</span></div>
+      <div class="li"><span>🎙️ <b>Journal</b> – diktieren, zusammenfassen lassen, Sonntagsritual</span></div>
+      <div class="li"><span>🖼️ <b>Vision Board</b> – Bilder & Sätze für dein Ziel</span></div>
       <div class="li"><span>📈 <b>Stats</b> – LinkedIn, Coachings, Stunden, Rechnungen</span></div>
       <div class="li"><span>❤️ <b>Belohnungen</b> – für jedes neue Level eine Überraschung</span></div></div>
     <p class="mut">Probier ruhig alles aus – nichts davon landet in deinen echten Daten. Wenn du bereit bist, tippe oben auf <b>„Meine Reise starten“</b> – dann wartet noch eine kleine Überraschung, bevor du deine eigene Reise einrichtest.</p>
@@ -847,7 +1096,7 @@ async function seedDemo() {
 /* ---------- Navigation & Aktionen ---------- */
 function goTab(t) {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x.dataset.t === t));
-  ["fo", "ms", "ch", "st", "se"].forEach(k => $("tab-" + k).classList.toggle("hidden", k !== t)); window.scrollTo(0, 0); if (t === "fo") renderDash(); if (t === "st") renderST();
+  ["fo", "ms", "jo", "ch", "st", "se"].forEach(k => $("tab-" + k).classList.toggle("hidden", k !== t)); window.scrollTo(0, 0); if (t === "fo") renderDash(); if (t === "st") renderST(); if (t === "jo") renderJO();
 }
 const ACTIONS = {
   "tab": el => { if ($("dlg").open) $("dlg").close(); goTab(el.dataset.t); },
@@ -871,6 +1120,11 @@ const ACTIONS = {
   "year": () => openYear(), "year-share": el => shareYear(+el.dataset.y),
   "level-info": () => levelInfo(),
   "rewards": () => rewardsDlg(),
+  "edit-jo": el => editJournal(el.dataset.id), "jo-dictate": () => startDictation(), "jo-paste": () => pasteDictation(),
+  "jo-prompt": () => editJournal(null, {prompt: todaysPrompt()}), "jof": el => { joFilter = el.dataset.f; renderJO(); },
+  "ritual": el => ritualDlg(el.dataset.w || ritualWeek()), "vision": () => visionDlg(),
+  "sc-help": () => scHelp(), "sc-copy": () => copyPrompt(),
+  "save-sc": async () => { await setMeta("shortcutName", $("scIn").value.trim()); await loadAll(); toast("Gespeichert ✅"); },
   "reward-redeem": async el => { const l = el.dataset.l, r = Object.assign({}, REDEEMED);
     if (r[l]) { if (!confirm("Doch noch nicht eingelöst?")) return; delete r[l]; } else { r[l] = today(); confetti(30); }
     await setMeta("rewardsRedeemed", r); REDEEMED = r; renderDash(); rewardsDlg(); },
@@ -903,7 +1157,7 @@ if ("serviceWorker" in navigator) {
   }).catch(() => {});
   let reloading = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && db) loadAll(); }); // Datum wechselt über Nacht
+document.addEventListener("visibilitychange", async () => { if (!document.hidden && db) { await loadAll(); if (dictationPending()) setTimeout(showDictationReturn, 400); } }); // Datum wechselt über Nacht
 
 /* ---------- Start ---------- */
 (async () => {
@@ -922,9 +1176,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && db
   const added = await syncPresets();
   await applyPresetUpdates();
   await applyProfileDefaults();
-  if (DEMO) await seedDemo();
+  if (DEMO) { await seedDemo(); await seedDemoJournal(); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   applyTheme(await getMeta("theme", null)); await loadAll();
+  if (dictationPending()) setTimeout(showDictationReturn, 600);
   if (DEMO) { if (tour && !(await getMeta("tourShown", false))) { await setMeta("tourShown", true); tourWelcome(); } return; }
   if (added > 0 && await getMeta("onboarded", false)) setTimeout(() => toast(`✨ ${added} neue ${plural(added, "Vorschlag", "Vorschläge")} für Meilensteine & Challenges`, 5000), 800);
   if (!(await getMeta("giftOpened", false))) showGift();
