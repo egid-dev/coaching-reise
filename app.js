@@ -6,18 +6,19 @@
    - Neue Felder: SCHEMA_VERSION erhöhen + normalizeMs/normalizeCh ergänzen.
    - Inhalte (Meilensteine/Challenges) in data.js pflegen.
    ========================================================= */
-const APP_VERSION = "2.0.0";
+const APP_VERSION = "2.1.0";
+const BUILD = "__BUILD__"; // wird beim Deployment automatisch gesetzt
 const SCHEMA_VERSION = 2;
 const DEMO = new URLSearchParams(location.search).has("demo");
 const DB_NAME = DEMO ? "coaching-journey-demo" : "coaching-journey";
 const DB_VERSION = 1;
 const STORES = ["milestones", "challenges", "stats", "meta"];
-
 const METRICS = [{k:"followers",l:"LinkedIn Follower"},{k:"connections",l:"LinkedIn Kontakte"},{k:"impressions",l:"LinkedIn Impressionen"},
   {k:"profileViews",l:"Profilaufrufe"},{k:"coachings",l:"Coachings gesamt"},{k:"clients",l:"Klient:innen"},{k:"revenue",l:"Umsatz (€)"}];
-const LEVELS = [[0,"🌱","Samenkorn"],[200,"🌿","Keimling"],[600,"🪴","Wurzeln schlagen"],[1200,"🌳","Junger Baum"],[2000,"🌸","Blüte"],[3000,"🍎","Erste Früchte"],[4500,"🏞️","Eigener Garten"],[6500,"🌲","Wald"]];
+const LEVELS = [[0,"🌱","Samenkorn"],[200,"🌿","Keimling"],[600,"🪴","Wurzeln schlagen"],[1200,"🌳","Junger Baum"],[2000,"🌸","Blüte"],[3000,"🍎","Erste Früchte"],[4500,"🏡","Eigener Garten"],[6500,"🌲","Wald"]];
 const MOODS = [["😌","ruhig"],["🙂","gut"],["🤩","begeistert"],["💪","stolz"],["🥹","berührt"],["😅","aufgeregt"]];
 const TYPE_LABEL = {goal:"Ziel", weekly:"Wöchentlich", monthly:"Monatlich"};
+const POINTS = [["🏁","Meilenstein erreicht","+100"],["🪞","Reflexion festgehalten","+20"],["➕","Challenge-Schritt","+5"],["🔁","Woche/Monat geschafft","+50"],["🏆","Ziel-Challenge geschafft","+150"],["📊","Stats-Eintrag","+10"]];
 
 /* ---------- Datum (immer lokale Zeit!) ---------- */
 const pad = n => String(n).padStart(2, "0");
@@ -128,7 +129,7 @@ async function syncPresets() {
 
 /* ---------- State ---------- */
 let MS = [], CH = [], ST = [], LOG = [], PROFILE = {name:"", start:""};
-let msFilter = "all", catFilter = "", chFilter = "all";
+let msFilter = "all", catFilter = "", chFilter = "all", remOpen = false;
 async function logActivity() { LOG.push(today()); if (LOG.length > 5000) LOG = LOG.slice(-5000); await setMeta("activity", LOG); }
 async function loadAll() {
   [MS, CH, ST] = await Promise.all([all("milestones"), all("challenges"), all("stats")]);
@@ -149,6 +150,7 @@ function chStreak(c) {
   let n = 0; for (let i = 0; i < 520 && periodCount(c, k) >= c.target; i++) { n++; k = prevPeriod(c.type, k); }
   return n;
 }
+const streakText = (c, st) => `🔥 ${st} ${c.type === "weekly" ? plural(st, "Woche", "Wochen") : plural(st, "Monat", "Monate")} in Folge`;
 function lastPeriods(c, n = 8) {
   const type = isPeriodic(c) ? c.type : "weekly"; let k = periodKey(type, today()); const out = [];
   for (let i = 0; i < n; i++) { out.unshift(k); k = prevPeriod(type, k); }
@@ -185,14 +187,14 @@ function weekStreak() {
 }
 
 /* ---------- Grafiken ---------- */
-function ring(pct, size, stroke, label, sub) {
+function ring(pct, size, stroke, label, sub, done) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, off = c * (1 - Math.max(0, Math.min(1, pct)));
-  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
-    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--p)" stroke-width="${stroke}" stroke-linecap="round"
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(label)} ${esc(sub || "")}">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--soft)" stroke-width="${stroke}"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${done ? "var(--p2)" : "var(--p)"}" stroke-width="${stroke}" stroke-linecap="round"
       stroke-dasharray="${c}" stroke-dashoffset="${c}" transform="rotate(-90 ${size/2} ${size/2})" data-off="${off}" style="transition:stroke-dashoffset 1.2s ease"/>
-    <text class="v" x="50%" y="${sub ? "47%" : "53%"}" text-anchor="middle" dominant-baseline="middle" style="font-size:${size/4.2}px">${label}</text>
-    ${sub ? `<text x="50%" y="68%" text-anchor="middle" style="font-size:10px;letter-spacing:.14em">${sub}</text>` : ""}</svg>`;
+    <text class="v" x="50%" y="${sub ? "46%" : "52%"}" text-anchor="middle" dominant-baseline="middle" style="font-size:${size/4.6}px">${label}</text>
+    ${sub ? `<text class="s" x="50%" y="66%" text-anchor="middle">${sub}</text>` : ""}</svg>`;
 }
 function animateRings() { requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll("circle[data-off]").forEach(c => c.style.strokeDashoffset = c.dataset.off))); }
 function ymd() {
@@ -202,9 +204,14 @@ function ymd() {
 }
 function heatmap() {
   const cnt = {}; activityDates().forEach(d => cnt[d] = (cnt[d] || 0) + 1);
-  const end = today(); let d = weekStart(addDays(end, -7 * 25)); let h = "";
-  while (d <= end) { const c = cnt[d] || 0; h += `<i class="${c >= 3 ? "l3" : c == 2 ? "l2" : c == 1 ? "l1" : ""}" title="${fmtD(d)}: ${c}"></i>`; d = addDays(d, 1); }
-  return `<div class="heat">${h}</div>`;
+  const end = today(); let d = weekStart(addDays(end, -7 * 25)), h = "", months = "", col = 0, lastM = "";
+  while (d <= end) {
+    if (d === weekStart(d)) { col++; const m = d.slice(5, 7);
+      if (m !== lastM) { if (lastM) months += `<span style="grid-column:${col}">${parse(d).toLocaleDateString("de-DE", {month: "short"})}</span>`; lastM = m; } }
+    const c = cnt[d] || 0; h += `<i class="${c >= 3 ? "l3" : c == 2 ? "l2" : c == 1 ? "l1" : ""}" title="${fmtD(d)}: ${c}"></i>`; d = addDays(d, 1);
+  }
+  return `<div class="heat-m" style="grid-template-columns:repeat(${col},1fr)">${months}</div><div class="heat" style="grid-template-columns:repeat(${col},1fr)">${h}</div>
+    <div class="heat-l"><span>weniger</span><i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><span>mehr</span></div>`;
 }
 function sinceList() {
   const done = MS.filter(m => m.status === "erreicht" && m.date).sort((a, b) => a.date.localeCompare(b.date));
@@ -215,62 +222,63 @@ function sinceList() {
 function badges() {
   const done = MS.filter(m => m.status === "erreicht"), d = PROFILE.start ? daysSince(PROFILE.start) : -1;
   const chDone = CH.filter(c => !isPeriodic(c) && c.current >= c.target).length;
-  const bestStreak = Math.max(0, ...CH.map(chStreak));
+  const bestStreak = Math.max(0, ...CH.map(chStreak)), ws = weekStreak(), refl = MS.filter(m => m.reflection).length;
   const catDone = c => { const a = MS.filter(m => m.category === c); return a.length > 0 && a.every(m => m.status === "erreicht"); };
-  const B = [["👣","Erster Schritt","1 Meilenstein",done.length>=1],["✋","Fünf","5 Meilensteine",done.length>=5],["🔟","Zehn","10 Meilensteine",done.length>=10],
-    ["🏔️","Gipfel","25 Meilensteine",done.length>=25],["🏆","Zielstrebig","1 Ziel-Challenge geschafft",chDone>=1],["🎖️","Durchhalterin","3 Ziel-Challenges",chDone>=3],
-    ["🔁","Rhythmus","4 Perioden in Folge",bestStreak>=4],["🔥","Im Flow","4 Wochen in Folge aktiv",weekStreak()>=4],
-    ["🪞","Reflektiert","5 Reflexionen",MS.filter(m=>m.reflection).length>=5],["💯","100 Tage","selbständig",d>=100],["🎂","1 Jahr","selbständig",d>=365],
-    ["📊","Zahlenmensch","5 Stats-Einträge",ST.length>=5],["📣","Sichtbar","alle Sichtbarkeits-Meilensteine",catDone("Sichtbarkeit")],
-    ["💼","Unternehmerin","alle Business-Meilensteine",catDone("Business")],["🌲","Wald","höchstes Level",level(xp()).i===LEVELS.length-1]];
+  const catProg = c => { const a = MS.filter(m => m.category === c); return `${a.filter(m => m.status === "erreicht").length}/${a.length}`; };
+  const p = (v, t) => `${Math.max(0, Math.min(v, t))}/${t}`;
+  const B = [["👣","Erster Schritt","1 Meilenstein",done.length>=1,p(done.length,1)],["✋","Fünf","5 Meilensteine",done.length>=5,p(done.length,5)],
+    ["🔟","Zehn","10 Meilensteine",done.length>=10,p(done.length,10)],["🏔️","Gipfel","25 Meilensteine",done.length>=25,p(done.length,25)],
+    ["🏆","Zielstrebig","1 Ziel-Challenge geschafft",chDone>=1,p(chDone,1)],["🎖️","Durchhalterin","3 Ziel-Challenges",chDone>=3,p(chDone,3)],
+    ["🔁","Rhythmus","4 Perioden in Folge",bestStreak>=4,p(bestStreak,4)],["🔥","Im Flow","4 Wochen in Folge aktiv",ws>=4,p(ws,4)],
+    ["🪞","Reflektiert","5 Reflexionen",refl>=5,p(refl,5)],["💯","100 Tage","selbständig",d>=100,p(d,100)],["🎂","1 Jahr","selbständig",d>=365,p(d,365)],
+    ["📊","Zahlenmensch","5 Stats-Einträge",ST.length>=5,p(ST.length,5)],["📣","Sichtbar","alle Sichtbarkeits-Meilensteine",catDone("Sichtbarkeit"),catProg("Sichtbarkeit")],
+    ["💼","Unternehmerin","alle Business-Meilensteine",catDone("Business"),catProg("Business")],["🌲","Wald","höchstes Level",level(xp()).i===LEVELS.length-1,`${fmtN(Math.min(xp(), 6500))}/${fmtN(6500)}`]];
   const n = B.filter(b => b[3]).length;
-  return `<p class="mut">${n} von ${B.length} freigeschaltet</p><div class="badges">${B.map(b => `<div class="bdg ${b[3] ? "" : "lock"}"><span class="e">${b[0]}</span>${b[1]}<small>${b[2]}</small></div>`).join("")}</div>`;
+  return `<p class="mut">${n} von ${B.length} freigeschaltet</p><div class="badges">${B.map(b => `<div class="bdg ${b[3] ? "" : "lock"}"><span class="e">${b[0]}</span>${b[1]}<small>${b[2]}</small>${b[3] ? "" : `<span class="bdg-p">🔒 ${b[4]}</span>`}</div>`).join("")}</div>`;
 }
 function growthCard() {
   const s = ST.filter(r => r.followers != null).sort((a, b) => a.date.localeCompare(b.date));
-  if (s.length < 2) return `<div class="card"><span class="lbl">LinkedIn-Wachstum</span><p class="mut">Ab zwei Einträgen unter „Stats“ siehst du hier dein Wachstum.</p><button class="btn sm sec" data-act="edit-st">Werte erfassen</button></div>`;
+  if (s.length < 2) return `<div class="card wide"><span class="lbl">LinkedIn-Wachstum</span><p class="mut">Ab zwei Einträgen unter „Stats“ siehst du hier dein Wachstum.</p><button type="button" class="btn sm sec" data-act="edit-st">Werte erfassen</button></div>`;
   const a = s[0].followers, b = s[s.length-1].followers, pct = a ? Math.round((b - a) / a * 100) : 0;
-  const W = 260, H = 60, min = Math.min(...s.map(r => r.followers)), max = Math.max(...s.map(r => r.followers));
+  const W = 300, H = 60, min = Math.min(...s.map(r => r.followers)), max = Math.max(...s.map(r => r.followers));
   const pts = s.map((r, i) => `${(i / (s.length-1) * W).toFixed(1)},${(H - ((r.followers - min) / ((max - min) || 1)) * H + 2).toFixed(1)}`).join(" ");
-  return `<div class="card"><span class="lbl">LinkedIn-Follower</span><div class="bignum" style="font-size:46px">${pct >= 0 ? "+" : ""}${pct} %</div>
-    <div class="mut">${fmtN(a)} → ${fmtN(b)} seit ${fmtD(s[0].date)}</div><svg viewBox="0 0 ${W} ${H+4}" width="100%" style="margin-top:10px"><polyline points="${pts}" fill="none" stroke="var(--p)" stroke-width="2"/></svg></div>`;
+  return `<div class="card wide"><span class="lbl">LinkedIn-Follower</span><div class="bignum" style="font-size:44px">${pct >= 0 ? "+" : ""}${pct} %</div>
+    <div class="mut">${fmtN(a)} → ${fmtN(b)} seit ${fmtD(s[0].date)}</div><svg viewBox="0 0 ${W} ${H+4}" width="100%" style="margin-top:10px"><polyline points="${pts}" fill="none" stroke="var(--p)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
 }
 function periodicSummary() {
   const p = CH.filter(isPeriodic); if (!p.length) return "";
-  return `<h2 class="sec-t">Deine <em>Routinen</em></h2><div class="grid g2">${p.map(c => { const cc = curCount(c), st = chStreak(c);
-    return `<div class="card ringcard" data-act="tab" data-t="ch" style="cursor:pointer">${ring(cc / c.target, 100, 6, `${cc}/${c.target}`)}<span class="lbl">${esc(c.title)}</span>
-      <div class="mut" style="margin-top:4px">${c.type === "weekly" ? "diese Woche" : "diesen Monat"}${st ? ` · 🔥 ${st}` : ""}</div></div>`; }).join("")}</div>`;
+  return `<h2 class="sec-t">Deine <em>Routinen</em></h2><div class="grid g2">${p.map(c => { const cc = curCount(c), st = chStreak(c), done = cc >= c.target;
+    return `<div class="card ringcard" data-act="tab" data-t="ch">${ring(cc / c.target, 96, 7, `${cc}/${c.target}`, done ? "✓ geschafft" : "", done)}<span class="lbl">${esc(c.title)}</span>
+      <div class="mut" style="margin-top:4px">${c.type === "weekly" ? "diese Woche" : "diesen Monat"}${st ? `<br>${streakText(c, st)}` : ""}</div></div>`; }).join("")}</div>`;
 }
 function renderDash() {
   const x = xp(), L = level(x), lp = L.to ? (x - L.from) / (L.to - L.from) : 1;
-  const doneN = MS.filter(m => m.status === "erreicht").length;
+  const doneN = MS.filter(m => m.status === "erreicht").length, msPct = MS.length ? Math.round(doneN / MS.length * 100) : 0;
   let hero;
   if (PROFILE.start && daysSince(PROFILE.start) >= 0) {
     const d = daysSince(PROFILE.start), t = ymd(), nextAnn = (() => { const s = parse(PROFILE.start); let a = new Date(new Date().getFullYear(), s.getMonth(), s.getDate()); if (iso(a) <= today()) a.setFullYear(a.getFullYear()+1); return daysBetween(today(), iso(a)); })();
-    hero = `<div class="card hero">${ring((d % 365) / 365, 150, 8, fmtN(d), "TAGE")}
-      <div><span class="lbl">Selbständig seit ${fmtD(PROFILE.start)}</span><div class="bignum">${fmtN(d)} <span class="serif" style="font-size:32px">${plural(d, "Tag", "Tage")}</span></div>
+    hero = `<div class="card hero">${ring(1 - nextAnn / 365, 116, 8, String(nextAnn), `${plural(nextAnn, "Tag", "Tage")} bis 🎂`)}
+      <div><span class="lbl">Selbständig seit ${fmtD(PROFILE.start)}</span><div class="bignum">${fmtN(d)} <span class="bigunit">${plural(d, "Tag", "Tage")}</span></div>
       <div class="units"><div><b>${t.y}</b><span class="lbl">${plural(t.y, "Jahr", "Jahre")}</span></div><div><b>${t.m}</b><span class="lbl">${plural(t.m, "Monat", "Monate")}</span></div><div><b>${t.d}</b><span class="lbl">${plural(t.d, "Tag", "Tage")}</span></div><div><b>${fmtN(d * 24)}</b><span class="lbl">Stunden</span></div></div>
-      <div class="mut" style="margin-top:10px">${nextAnn === 0 ? "🎂 Heute ist dein Jubiläum!" : `Noch ${nextAnn} ${plural(nextAnn, "Tag", "Tage")} bis zu deinem ${t.y + 1}. Jubiläum 🎂`}</div></div></div>`;
-  } else hero = `<div class="card"><span class="lbl">Tage-Zähler</span><p>Trag unter „Daten“ den Start deiner Selbständigkeit ein – dann zählt die App jeden Tag mit.</p><button class="btn sm" data-act="tab" data-t="se">Startdatum eintragen</button></div>`;
-
+      <div class="mut" style="margin-top:10px">Noch ${nextAnn} ${plural(nextAnn, "Tag", "Tage")} bis zu deinem ${t.y + 1}. Jubiläum 🎂</div></div></div>`;
+  } else hero = `<div class="card"><span class="lbl">Tage-Zähler</span><p>Trag unter „Daten“ den Start deiner Selbständigkeit ein – dann zählt die App jeden Tag mit.</p><button type="button" class="btn sm" data-act="tab" data-t="se">Startdatum eintragen</button></div>`;
   const cats = CATEGORIES.filter(c => MS.some(m => m.category === c));
   const rings = cats.map(c => { const a = MS.filter(m => m.category === c), dn = a.filter(m => m.status === "erreicht").length;
-    return `<div class="card ringcard" data-act="cat" data-c="${esc(c)}" style="cursor:pointer">${ring(a.length ? dn / a.length : 0, 110, 7, `${dn}/${a.length}`)}<span class="lbl">${esc(c)}</span></div>`; }).join("");
+    return `<div class="card ringcard" data-act="cat" data-c="${esc(c)}">${ring(a.length ? dn / a.length : 0, 100, 7, `${dn}/${a.length}`, "", a.length > 0 && dn === a.length)}<span class="lbl">${esc(c)}</span></div>`; }).join("");
   const nextM = MS.filter(m => m.status !== "erreicht").sort((a, b) => (a.targetDate || "9999").localeCompare(b.targetDate || "9999") || a.order - b.order)[0];
   const nextCard = nextM ? `<div class="card"><span class="lbl">Nächster Meilenstein</span><div class="ms" style="margin-top:10px" data-act="edit-ms" data-id="${nextM.id}"><div class="ic">${esc(nextM.icon)}</div>
     <div style="flex:1"><h3 style="margin:0">${esc(nextM.title)}</h3><div class="mut">${nextM.targetDate ? (daysSince(nextM.targetDate) <= 0 ? `noch ${-daysSince(nextM.targetDate)} Tage · ${fmtD(nextM.targetDate)}` : `Ziel war ${fmtD(nextM.targetDate)}`) : "Noch ohne Zieldatum"}</div></div>
-    <button class="btn sm" data-act="achieve" data-id="${nextM.id}">Geschafft!</button></div></div>` : `<div class="card"><span class="lbl">Nächster Meilenstein</span><p>Alles erreicht! 🎉 Zeit für neue Ziele.</p></div>`;
+    <button type="button" class="btn sm" data-act="achieve" data-id="${nextM.id}">Geschafft!</button></div></div>` : `<div class="card"><span class="lbl">Nächster Meilenstein</span><p>Alles erreicht! 🎉 Zeit für neue Ziele.</p></div>`;
   const streak = weekStreak();
   $("dash").innerHTML = `${hero}
     <h2 class="sec-t">Dein <em>Wachstum</em></h2>
-    <div class="card"><div class="lvl"><div class="plant">${L.icon}</div><div style="flex:1"><span class="lbl">Level ${L.i + 1} · ${fmtN(x)} Punkte</span>
+    <div class="card"><div class="lvl"><div class="plant">${L.icon}</div><div style="flex:1;min-width:0"><div class="lbl-row"><span class="lbl">Level ${L.i + 1} · ${fmtN(x)} Punkte</span><button type="button" class="info-btn" data-act="points-info" aria-label="So sammelst du Punkte">i</button></div>
       <h3 style="margin:4px 0;font-size:30px">${L.name}</h3><div class="prog"><div style="width:${lp * 100}%"></div></div>
       <div class="mut">${L.next ? `Noch ${fmtN(L.to - x)} Punkte bis „${L.next[2]}“ ${L.next[1]}` : "Höchstes Level erreicht 🌲"}</div></div></div>
-      <div class="path">${LEVELS.map((l, i) => `<span class="${i <= L.i ? "on" : ""}" title="${l[2]}">${l[1]}</span>`).join("")}</div>
-      <p class="mut" style="margin-bottom:0">Meilenstein +100 · Reflexion +20 · Challenge-Schritt +5 · Periode geschafft +50 · Ziel geschafft +150 · Stats-Eintrag +10</p></div>
+      <div class="path">${LEVELS.map((l, i) => `<span class="${i <= L.i ? "on" : ""}" title="${l[2]}">${l[1]}</span>`).join("")}</div></div>
     <div class="grid g2" style="margin-top:12px">
-      <div class="card ringcard">${ring(MS.length ? doneN / MS.length : 0, 130, 8, `${MS.length ? Math.round(doneN / MS.length * 100) : 0}%`, "MEILENSTEINE")}<span class="lbl">${doneN} von ${MS.length} erreicht</span></div>
-      <div class="card ringcard"><div class="bignum" style="font-size:64px;margin-top:20px">${streak}</div><span class="lbl">${plural(streak, "Woche", "Wochen")} in Folge aktiv 🔥</span>
+      <div class="card ringcard">${ring(MS.length ? doneN / MS.length : 0, 116, 8, `${msPct} %`, "erreicht")}<span class="lbl">${doneN} von ${MS.length} Meilensteinen</span></div>
+      <div class="card ringcard streak"><div class="bignum">${streak}</div><span class="lbl">${plural(streak, "Woche", "Wochen")} in Folge aktiv 🔥</span>
         <p class="mut">${streak ? "Bleib dran!" : "Diese Woche etwas abhaken startet deine Serie."}</p></div>
       ${growthCard()}
     </div>
@@ -280,35 +288,38 @@ function renderDash() {
     <div style="margin-top:12px">${nextCard}</div>
     <h2 class="sec-t">Deine <em>Aktivität</em></h2><div class="card">${heatmap()}<div class="mut" style="margin-top:8px">Letzte 6 Monate · jedes Kästchen ein Tag</div></div>
     <h2 class="sec-t">Deine <em>Auszeichnungen</em></h2>${badges()}
-    <h2 class="sec-t">Dein <em>Jahr</em></h2><div class="card"><p class="mut" style="margin-top:0">Alle Meilensteine, Zahlen und Momente eines Jahres auf einen Blick – auf Wunsch als Bild zum Teilen.</p><button class="btn" data-act="year">📖 Jahresrückblick öffnen</button></div>`;
+    <h2 class="sec-t">Dein <em>Jahr</em></h2><div class="card"><p class="mut" style="margin-top:0">Alle Meilensteine, Zahlen und Momente eines Jahres auf einen Blick – auf Wunsch als Bild zum Teilen.</p><button type="button" class="btn" data-act="year">📖 Jahresrückblick öffnen</button></div>`;
   animateRings();
 }
 
-/* ---------- Erinnerungen ---------- */
+/* ---------- Hinweise (nur im Tab „Fortschritt“) ---------- */
 async function renderReminders() {
   const box = $("reminders"); const items = [];
   const dismissed = await getMeta("remindDismissed", "");
   const lb = await getMeta("lastBackup", null);
   if ((lb && Date.now() - lb > 30 * 864e5) || (!lb && (MS.some(m => m.status === "erreicht") || ST.length)))
-    items.push(["💾 Zeit für ein Backup – das letzte ist länger als 30 Tage her (oder es gibt noch keins).", "export", "Backup erstellen"]);
+    items.push(["💾", lb ? "Letztes Backup ist über 30 Tage alt." : "Noch kein Backup erstellt.", "export", "Sichern"]);
   if (dismissed !== today()) {
-    const lastSt = ST.map(s => s.date).sort().pop(), inst = await getMeta("installed", today());
-    if (lastSt ? daysSince(lastSt) >= 14 : daysSince(inst) >= 7) items.push([`📈 ${lastSt ? `Seit ${daysSince(lastSt)} Tagen` : "Noch"} keine Zahlen eingetragen.`, "edit-st", "Jetzt eintragen"]);
+    MS.filter(m => m.status !== "erreicht" && m.targetDate && daysSince(m.targetDate) <= 0 && daysSince(m.targetDate) >= -7)
+      .forEach(m => items.push(["⏳", `„${esc(m.title)}“ ist ${daysSince(m.targetDate) === 0 ? "heute" : `in ${-daysSince(m.targetDate)} ${plural(-daysSince(m.targetDate), "Tag", "Tagen")}`} fällig.`, "edit-ms", "Ansehen", "", m.id]));
     const dow = new Date().getDay();
     const openW = CH.filter(c => c.type === "weekly" && !isDoneNow(c));
-    if ((dow >= 4 || dow === 0) && openW.length) items.push([`🔥 Diese Woche noch offen: ${openW.map(c => esc(c.title)).join(", ")}`, "tab", "Zu den Challenges", "ch"]);
+    if ((dow >= 4 || dow === 0) && openW.length) items.push(["🔥", `Diese Woche offen: ${openW.map(c => esc(c.title)).join(", ")}`, "tab", "Ansehen", "ch"]);
     const openM = CH.filter(c => c.type === "monthly" && !isDoneNow(c));
-    if (new Date().getDate() >= 20 && openM.length) items.push([`🗓️ Diesen Monat noch offen: ${openM.map(c => esc(c.title)).join(", ")}`, "tab", "Zu den Challenges", "ch"]);
-    MS.filter(m => m.status !== "erreicht" && m.targetDate && daysSince(m.targetDate) <= 0 && daysSince(m.targetDate) >= -7)
-      .forEach(m => items.push([`⏳ „${esc(m.title)}“ ist ${daysSince(m.targetDate) === 0 ? "heute" : `in ${-daysSince(m.targetDate)} Tagen`} fällig.`, "edit-ms", "Ansehen", "", m.id]));
+    if (new Date().getDate() >= 20 && openM.length) items.push(["🗓️", `Diesen Monat offen: ${openM.map(c => esc(c.title)).join(", ")}`, "tab", "Ansehen", "ch"]);
+    const lastSt = ST.map(s => s.date).sort().pop(), inst = await getMeta("installed", today());
+    if (lastSt ? daysSince(lastSt) >= 14 : daysSince(inst) >= 7) items.push(["📈", lastSt ? `Seit ${daysSince(lastSt)} Tagen keine Zahlen eingetragen.` : "Noch keine Zahlen eingetragen.", "edit-st", "Eintragen"]);
   }
-  box.innerHTML = items.map(i => `<div class="banner"><span>${i[0]}</span><button class="btn sm" data-act="${i[1]}" data-t="${i[3] || ""}" data-id="${i[4] || ""}">${i[2]}</button></div>`).join("") +
-    (items.length > 1 || (items.length && dismissed !== today()) ? `<div style="text-align:right;margin:-4px 0 10px"><button class="btn link" data-act="dismiss">Heute ausblenden</button></div>` : "");
+  if (!items.length) { box.innerHTML = ""; return; }
+  const shown = remOpen ? items : items.slice(0, 1), more = items.length - 1, canDismiss = dismissed !== today();
+  box.innerHTML = `<div class="card rem">${shown.map(i => `<div class="rem-row"><span class="rem-ic">${i[0]}</span><span class="rem-t">${i[1]}</span><button type="button" class="btn sm sec" data-act="${i[2]}" data-t="${i[4] || ""}" data-id="${i[5] || ""}">${i[3]}</button></div>`).join("")}
+    ${more > 0 || canDismiss ? `<div class="rem-foot">${more > 0 ? `<button type="button" class="btn link" data-act="rem-toggle">${remOpen ? "Weniger anzeigen" : `+ ${more} ${plural(more, "weiterer Hinweis", "weitere Hinweise")}`}</button>` : "<span></span>"}${canDismiss ? `<button type="button" class="btn link mutd" data-act="dismiss">Heute ausblenden</button>` : ""}</div>` : ""}</div>`;
 }
 
 /* ---------- Render: Kopf, Meilensteine, Challenges, Stats, Einstellungen ---------- */
 function renderHeader() {
   $("greet").innerHTML = PROFILE.name ? `${esc(PROFILE.name)}s <em>Coaching</em>-Reise` : "Meine <em>Coaching</em>-Reise";
+  $("navTitle").textContent = PROFILE.name ? `${PROFILE.name}s Coaching-Reise` : "Meine Coaching-Reise";
   const done = MS.filter(m => m.status === "erreicht").length; let sub = `${done} von ${MS.length} Meilensteinen erreicht`;
   if (PROFILE.start) { const d = daysSince(PROFILE.start); if (d >= 0) sub += ` · seit ${fmtN(d)} ${plural(d, "Tag", "Tagen")} selbständig`; }
   $("sub").textContent = sub; $("totalBar").style.width = MS.length ? (done / MS.length * 100) + "%" : "0";
@@ -318,19 +329,19 @@ function msCard(m) {
   return `<div class="card ms ${done ? "done" : "plan"}" data-act="edit-ms" data-id="${m.id}"><div class="ic">${esc(m.icon || "🏁")}</div>
     <div style="flex:1;min-width:0"><h3>${esc(m.title)}</h3><span class="badge ${done ? "ok" : "plan"}">${done ? "✓ erreicht" : "geplant"}</span>${m.category ? `<span class="badge">${esc(m.category)}</span>` : ""}${m.mood ? `<span class="badge">${m.mood}</span>` : ""}
       <div class="mut" style="margin-top:4px">${done ? fmtD(m.date) : (m.targetDate ? "Ziel: " + fmtD(m.targetDate) : "")}</div>${m.note ? `<div class="mut" style="margin-top:4px">${esc(m.note)}</div>` : ""}</div>
-    ${done ? "" : `<button class="btn sm" data-act="achieve" data-id="${m.id}">Geschafft!</button>`}</div>`;
+    ${done ? "" : `<button type="button" class="btn sm" data-act="achieve" data-id="${m.id}">Geschafft!</button>`}</div>`;
 }
 function journalCard(m) {
-  return `<div class="card" data-act="edit-ms" data-id="${m.id}" style="cursor:pointer"><div class="row" style="margin:0"><span style="font-size:26px">${esc(m.icon)}</span>
+  return `<div class="card" data-act="edit-ms" data-id="${m.id}"><div class="row" style="margin:0"><span style="font-size:26px">${esc(m.icon)}</span>
     <div style="flex:1"><h3 style="margin:0;font-size:22px">${esc(m.title)}</h3><div class="mut">${fmtD(m.date)}${m.mood ? " · " + m.mood + " " + (MOODS.find(x => x[0] === m.mood) || ["", ""])[1] : ""}</div></div></div>
     ${m.reflection ? `<blockquote>${esc(m.reflection)}</blockquote>` : `<p class="mut">Noch keine Reflexion – tippe, um eine zu ergänzen.</p>`}
     ${m.photo ? `<img class="thumb" src="${m.photo}" alt="">` : ""}</div>`;
 }
 function renderMS() {
   $("msFilter").innerHTML = [["all","Alle"],["erreicht","Erreicht"],["geplant","Geplant"],["timeline","Zeitstrahl"],["journal","Tagebuch"]]
-    .map(([k, l]) => `<button data-act="msf" data-f="${k}" class="${msFilter === k ? "active" : ""}">${l}</button>`).join("");
+    .map(([k, l]) => `<button type="button" data-act="msf" data-f="${k}" class="${msFilter === k ? "active" : ""}">${l}</button>`).join("");
   $("catFilter").innerHTML = [["", "Alle Bereiche"], ...CATEGORIES.filter(c => MS.some(m => m.category === c)).map(c => [c, c])]
-    .map(([k, l]) => `<button data-act="cat" data-c="${esc(k)}" class="${catFilter === k ? "active" : ""}">${esc(l)}</button>`).join("");
+    .map(([k, l]) => `<button type="button" data-act="cat" data-c="${esc(k)}" class="${catFilter === k ? "active" : ""}">${esc(l)}</button>`).join("");
   const sk = m => m.status === "erreicht" ? (m.date || "0") : (m.targetDate || "9999");
   let list = MS.filter(m => !catFilter || m.category === catFilter);
   if (msFilter === "journal") {
@@ -349,18 +360,18 @@ function chCard(c) {
   const per = isPeriodic(c), cc = curCount(c), done = cc >= c.target, p = Math.min(100, c.target ? cc / c.target * 100 : 0);
   const bars = lastPeriods(c, 8), maxB = Math.max(c.target, ...bars.map(b => b.cnt), 1), st = chStreak(c);
   const barsHtml = `<div class="mini">${bars.map((b, i) => `<i class="${(per ? b.cnt >= c.target : b.cnt > 0) ? "ok" : ""} ${i === bars.length - 1 ? "cur" : ""}" style="height:${Math.max(6, b.cnt / maxB * 100)}%" title="${fmtPeriod(per ? c.type : "weekly", b.key)}: ${b.cnt}"></i>`).join("")}</div>
-    <div class="mut" style="display:flex;justify-content:space-between;font-size:11px"><span>vor ${bars.length - 1} ${c.type === "monthly" ? "Monaten" : "Wochen"}</span><span>${c.type === "monthly" ? "dieser Monat" : "diese Woche"}</span></div>`;
-  return `<div class="card"><div class="row" style="margin:0;align-items:flex-start"><div style="flex:1"><span class="badge">${TYPE_LABEL[c.type]}</span>${!per && c.deadline ? `<span class="badge">bis ${fmtD(c.deadline)}</span>` : ""}
-      <h3 style="margin:6px 0 0;font-size:22px">${done ? "🏆 " : ""}${esc(c.title)}</h3></div><button class="btn sec sm" data-act="edit-ch" data-id="${c.id}">✏️</button></div>
+    <div class="mut" style="display:flex;justify-content:space-between;font-size:12px"><span>vor ${bars.length - 1} ${c.type === "monthly" ? "Monaten" : "Wochen"}</span><span>${c.type === "monthly" ? "dieser Monat" : "diese Woche"}</span></div>`;
+  return `<div class="card"><div class="row" style="margin:0;align-items:flex-start"><div style="flex:1"><span class="badge">${TYPE_LABEL[c.type]}</span>${!per && c.deadline ? `<span class="badge">bis ${fmtD(c.deadline)}</span>` : ""}${done ? `<span class="badge ok">✓ geschafft</span>` : ""}
+      <h3 style="margin:6px 0 0;font-size:22px">${esc(c.title)}</h3></div><button type="button" class="btn sec sm" data-act="edit-ch" data-id="${c.id}" aria-label="Bearbeiten">✏️</button></div>
     <div class="prog ${done ? "done" : ""}"><div style="width:${p}%"></div></div>
-    <div class="row" style="margin:0"><span style="flex:1"><b class="serif" style="font-size:26px">${fmtN(cc)}</b> / ${fmtN(c.target)} ${esc(c.unit || "")} ${per ? `<span class="mut">${c.type === "weekly" ? "diese Woche" : "diesen Monat"}</span>` : ""}</span>
-      <button class="btn sec sm" data-act="bump" data-id="${c.id}" data-n="-1">−</button><button class="btn sm" data-act="bump" data-id="${c.id}" data-n="1">+1</button></div>
-    ${per ? `<div class="mut" style="margin-top:8px">${st ? `🔥 ${st} ${c.type === "weekly" ? plural(st, "Woche", "Wochen") : plural(st, "Monat", "Monate")} in Folge geschafft` : "Schaffe das Ziel, um eine Serie zu starten."}</div>` : ""}
+    <div class="row" style="margin:0"><span style="flex:1"><b class="numv">${fmtN(cc)}</b> <span class="mut">von ${fmtN(c.target)} ${esc(c.unit || "")} ${per ? (c.type === "weekly" ? "diese Woche" : "diesen Monat") : ""}</span></span>
+      <button type="button" class="btn sec sm" data-act="bump" data-id="${c.id}" data-n="-1" aria-label="Minus eins">−</button><button type="button" class="btn sm" data-act="bump" data-id="${c.id}" data-n="1">+1</button></div>
+    ${per ? `<div class="mut" style="margin-top:8px">${st ? streakText(c, st) + " geschafft" : "Schaffe das Ziel, um eine Serie zu starten."}</div>` : ""}
     ${barsHtml}</div>`;
 }
 function renderCH() {
   $("chFilter").innerHTML = [["all","Alle"],["weekly","Wöchentlich"],["monthly","Monatlich"],["goal","Ziele"]]
-    .map(([k, l]) => `<button data-act="chf" data-f="${k}" class="${chFilter === k ? "active" : ""}">${l}</button>`).join("");
+    .map(([k, l]) => `<button type="button" data-act="chf" data-f="${k}" class="${chFilter === k ? "active" : ""}">${l}</button>`).join("");
   const order = {weekly:0, monthly:1, goal:2};
   const list = CH.filter(c => chFilter === "all" || c.type === chFilter).sort((a, b) => order[a.type] - order[b.type] || a.order - b.order);
   $("chList").innerHTML = list.length ? list.map(chCard).join("") : `<div class="empty">Noch keine Challenges</div>`;
@@ -374,7 +385,7 @@ function renderST() {
   sel.innerHTML = METRICS.map(m => `<option value="${m.k}" ${m.k === cur ? "selected" : ""}>${m.l}</option>`).join("");
   drawChart(s, sel.value);
   $("stTable").innerHTML = s.length ? `<tr><th>Datum</th>${METRICS.map(m => `<th>${m.l}</th>`).join("")}<th></th></tr>` +
-    [...s].reverse().map(r => `<tr><td>${fmtD(r.date)}</td>${METRICS.map(m => `<td>${fmtN(r[m.k])}</td>`).join("")}<td><button class="btn sec sm" data-act="edit-st" data-id="${r.id}">✏️</button></td></tr>`).join("")
+    [...s].reverse().map(r => `<tr><td>${fmtD(r.date)}</td>${METRICS.map(m => `<td>${fmtN(r[m.k])}</td>`).join("")}<td><button type="button" class="btn sec sm" data-act="edit-st" data-id="${r.id}" aria-label="Bearbeiten">✏️</button></td></tr>`).join("")
     : `<tr><td class="empty">Noch keine Werte. Tipp: einmal pro Woche die Zahlen aus LinkedIn eintragen.</td></tr>`;
 }
 function drawChart(s, k) {
@@ -391,7 +402,7 @@ function drawChart(s, k) {
     <text x="${P}" y="${H-12}">${fmtD(pts[0].label)}</text><text x="${W-P}" y="${H-12}" text-anchor="end">${fmtD(pts[pts.length-1].label)}</text></svg>`;
 }
 async function renderSettings() {
-  $("ver").textContent = APP_VERSION + (DEMO ? " · Testmodus" : ""); $("schemaV").textContent = await getMeta("schemaVersion", SCHEMA_VERSION);
+  $("ver").textContent = APP_VERSION + " · Build " + BUILD + (DEMO ? " · Testmodus" : ""); $("schemaV").textContent = await getMeta("schemaVersion", SCHEMA_VERSION);
   $("nameIn").value = PROFILE.name; $("startIn").value = PROFILE.start;
   const lb = await getMeta("lastBackup", null);
   $("lastBackup").textContent = lb ? "Letztes Backup: " + new Date(lb).toLocaleString("de-DE") : "Noch kein Backup erstellt.";
@@ -403,18 +414,29 @@ async function renderSettings() {
 }
 function renderAll() { renderHeader(); renderDash(); renderMS(); renderCH(); renderST(); renderSettings(); renderReminders(); }
 
-/* ---------- Dialoge ---------- */
+/* ---------- Dialoge (Sheets) ---------- */
 function openDlg(html, onSave) {
   const f = $("dlgForm"); f.innerHTML = html; const d = $("dlg");
   f.onsubmit = async e => { const b = e.submitter;
     if (b && b.value === "save") { e.preventDefault(); if (await onSave(new FormData(f), "save") !== false) d.close(); }
     else if (b && b.value === "del") { e.preventDefault(); if (confirm("Wirklich löschen?")) { await onSave(null, "del"); d.close(); } }
   };
+  f.querySelectorAll(".datefield input").forEach(i => { const s = i.previousElementSibling;
+    const upd = () => { s.textContent = i.value ? fmtD(i.value) : s.dataset.ph; s.classList.toggle("ph", !i.value); };
+    i.oninput = i.onchange = upd; upd(); });
+  f.querySelectorAll(".pick input[type=file]").forEach(i => i.onchange = () => {
+    const file = i.files[0], box = i.closest(".photo"), pv = box.querySelector(".pv"), old = box.querySelector(".old");
+    if (!file) return; pv.src = URL.createObjectURL(file); pv.classList.remove("hidden"); if (old) old.classList.add("hidden");
+    i.closest(".pick").querySelector("b").textContent = "Anderes Foto wählen"; });
   d.showModal(); d.scrollTop = 0;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 }
-const btns = (canDel, saveLabel = "Speichern", cancelLabel = "Abbrechen") => `<div class="row" style="margin-top:18px">${canDel ? `<button class="btn dang" value="del">Löschen</button>` : ""}<span style="flex:1"></span><button class="btn sec" value="cancel" formnovalidate>${cancelLabel}</button><button class="btn" value="save">${saveLabel}</button></div>`;
+const btns = (canDel, saveLabel = "Speichern", cancelLabel = "Abbrechen") => `<div class="sheet-actions">${canDel ? `<button class="btn dang" value="del">Löschen</button>` : ""}<span style="flex:1"></span><button class="btn sec" value="cancel" formnovalidate>${cancelLabel}</button><button class="btn" value="save">${saveLabel}</button></div>`;
+const dateField = (name, val, ph = "Datum wählen", req = false) => `<div class="datefield"><span data-ph="${ph}"></span><input type="date" name="${name}" value="${val || ""}" ${req ? "required" : ""} aria-label="${ph}"></div>`;
 const moodPicker = cur => `<div class="moods">${MOODS.map(([e, l]) => `<label><input type="radio" name="mood" value="${e}" ${cur === e ? "checked" : ""}><span>${e}<small>${l}</small></span></label>`).join("")}</div>`;
-const photoField = m => `<label>Foto (z. B. Zertifikat, erste Rechnung, Moment)</label>${m.photo ? `<img class="thumb" src="${m.photo}" alt=""><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="photoRemove" style="width:auto"> Foto entfernen</label>` : ""}<input type="file" name="photoFile" accept="image/*">`;
+const photoField = m => `<label>Foto (z. B. Zertifikat, erste Rechnung, Moment)</label><div class="photo">${m.photo ? `<img class="thumb old" src="${m.photo}" alt="">` : ""}<img class="thumb pv hidden" alt="">
+  <div class="row" style="margin:8px 0 0"><label class="btn sec sm pick"><b>${m.photo ? "Foto ersetzen" : "📷 Foto hinzufügen"}</b><input type="file" name="photoFile" accept="image/*"></label>
+  ${m.photo ? `<label class="tog"><input type="checkbox" name="photoRemove"> Foto entfernen</label>` : ""}</div></div>`;
 function resizeImage(file, max = 1000) {
   return new Promise((res, rej) => { const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
@@ -435,9 +457,9 @@ function editMilestone(id) {
     <div><label>Bereich</label><select name="category">${["", ...CATEGORIES].map(c => `<option value="${esc(c)}" ${m.category === c ? "selected" : ""}>${c || "–"}</option>`).join("")}${m.category && !CATEGORIES.includes(m.category) ? `<option selected>${esc(m.category)}</option>` : ""}</select></div></div>
     <label>Titel</label><input name="title" required value="${esc(m.title)}">
     <label>Status</label><select name="status"><option value="geplant" ${m.status === "geplant" ? "selected" : ""}>geplant</option><option value="erreicht" ${m.status === "erreicht" ? "selected" : ""}>erreicht</option></select>
-    <div class="two"><div><label>Erreicht am</label><input type="date" name="date" value="${m.date}"></div><div><label>Zieldatum</label><input type="date" name="targetDate" value="${m.targetDate}"></div></div>
+    <div class="two"><div><label>Erreicht am</label>${dateField("date", m.date, "Noch offen")}</div><div><label>Zieldatum</label>${dateField("targetDate", m.targetDate, "Kein Zieldatum")}</div></div>
     <label>Notiz</label><textarea name="note" style="min-height:50px">${esc(m.note)}</textarea>
-    <h3 style="font-size:22px;margin:22px 0 0">Reflexion</h3>
+    <h3 style="font-size:24px;margin:24px 0 0">Reflexion</h3>
     <label>Wie hat es sich angefühlt?</label>${moodPicker(m.mood)}
     <label>Was nimmst du mit?</label><textarea name="reflection">${esc(m.reflection)}</textarea>
     ${photoField(m)}${btns(!isNew)}`,
@@ -456,7 +478,7 @@ async function achieve(id) {
   m.status = "erreicht"; m.date = m.date || today(); await put("milestones", m); await logActivity(); await loadAll(); confetti();
   openDlg(`<div class="eyebrow">Geschafft</div><h3>${esc(m.icon)} ${esc(m.title)}</h3>
     <p class="mut">Nimm dir einen Moment. Du kannst das auch überspringen und später im Tagebuch ergänzen.</p>
-    <label>Wann?</label><input type="date" name="date" value="${m.date}">
+    <label>Wann?</label>${dateField("date", m.date, "Datum wählen", true)}
     <label>Wie fühlt es sich an?</label>${moodPicker("")}
     <label>Was nimmst du aus diesem Schritt mit?</label><textarea name="reflection" placeholder="Was war schwer? Was hat dich getragen? Worauf bist du stolz?"></textarea>
     ${photoField(m)}${btns(false, "Festhalten", "Überspringen")}`,
@@ -469,8 +491,8 @@ function editChallenge(id) {
   openDlg(`<h3>${isNew ? "Neue Challenge" : "Challenge bearbeiten"}</h3>
     <label>Titel</label><input name="title" required value="${esc(c.title)}" placeholder="z. B. LinkedIn-Posts pro Woche">
     <label>Art</label><select name="type">${Object.entries(TYPE_LABEL).map(([k, l]) => `<option value="${k}" ${c.type === k ? "selected" : ""}>${l}${k === "goal" ? " (einmalig)" : k === "weekly" ? " (jede Woche neu)" : " (jeden Monat neu)"}</option>`).join("")}</select>
-    <div class="two"><div><label>Ziel (bei Routinen: pro Woche/Monat)</label><input type="number" name="target" min="1" required value="${c.target}"></div><div><label>Einheit</label><input name="unit" value="${esc(c.unit)}" placeholder="Posts"></div></div>
-    <div class="two"><div><label>Aktueller Stand (nur Ziele)</label><input type="number" name="current" min="0" value="${c.current}"></div><div><label>Deadline (nur Ziele)</label><input type="date" name="deadline" value="${c.deadline}"></div></div>
+    <div class="two"><div><label>Ziel (bei Routinen: pro Woche/Monat)</label><input type="number" inputmode="numeric" name="target" min="1" required value="${c.target}"></div><div><label>Einheit</label><input name="unit" value="${esc(c.unit)}" placeholder="Posts"></div></div>
+    <div class="two"><div><label>Aktueller Stand (nur Ziele)</label><input type="number" inputmode="numeric" name="current" min="0" value="${c.current}"></div><div><label>Deadline (nur Ziele)</label>${dateField("deadline", c.deadline, "Keine Deadline")}</div></div>
     ${btns(!isNew)}`,
   async (fd, act) => {
     if (act === "del") { await del("challenges", c.id); return loadAll(); }
@@ -497,12 +519,18 @@ async function bump(id, n) {
 function editStat(id) {
   const s0 = [...ST].sort((a, b) => b.date.localeCompare(a.date))[0] || {}, isNew = !ST.find(x => x.id === id), r = isNew ? {id: uid(), date: today()} : ST.find(x => x.id === id);
   openDlg(`<h3>${isNew ? "Werte erfassen" : "Werte bearbeiten"}</h3><p class="mut">Die LinkedIn-Zahlen findest du in der LinkedIn-App unter deinem Profil → Analysen. Leere Felder werden ignoriert, grau ist der letzte Wert.</p>
-    <label>Datum</label><input type="date" name="date" required value="${r.date}">
+    <label>Datum</label>${dateField("date", r.date, "Datum wählen", true)}
     <div class="two">${METRICS.map(m => `<div><label>${m.l}</label><input type="number" step="any" inputmode="decimal" name="${m.k}" value="${r[m.k] ?? ""}" placeholder="${s0[m.k] ?? ""}"></div>`).join("")}</div>${btns(!isNew)}`,
   async (fd, act) => {
     if (act === "del") { await del("stats", r.id); return loadAll(); }
     const before = level(xp()).i; r.date = fd.get("date"); METRICS.forEach(m => r[m.k] = num(fd.get(m.k))); await put("stats", r); await loadAll(); levelCheck(before);
   });
+}
+function pointsInfo() {
+  const x = xp();
+  openDlg(`<h3>So sammelst du <em>Punkte</em></h3><div class="list">${POINTS.map(p => `<div class="li"><span>${p[0]}</span><span>${p[1]}</span><b>${p[2]}</b></div>`).join("")}</div>
+    <h3 style="font-size:24px;margin:24px 0 4px">Deine Level</h3><div class="list">${LEVELS.map((l, i) => `<div class="li ${x >= l[0] ? "" : "off"}"><span>${l[1]}</span><span>${i + 1} · ${l[2]}</span><b>${fmtN(l[0])}</b></div>`).join("")}</div>
+    <div class="sheet-actions"><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>Fertig</button></div>`, async () => {});
 }
 
 /* ---------- Jahresrückblick ---------- */
@@ -526,26 +554,25 @@ function openYear(y) {
     <div class="yr"><div><b>${D.ms.length}</b><span class="lbl">Meilensteine</span></div><div><b>${fmtN(D.steps)}</b><span class="lbl">Challenge-Schritte</span></div><div><b>${D.days}</b><span class="lbl">aktive Tage</span></div>
       <div><b>${D.folDelta == null ? "–" : (D.folDelta >= 0 ? "+" : "") + fmtN(D.folDelta)}</b><span class="lbl">Follower</span></div><div><b>${fmtN(D.coachings)}</b><span class="lbl">Coachings gesamt</span></div><div><b>${D.refl}</b><span class="lbl">Reflexionen</span></div></div>
     <div class="yrlist">${D.ms.length ? D.ms.map(m => `<div><span>${esc(m.icon)}</span><span>${esc(m.title)}</span><span>${parse(m.date).toLocaleDateString("de-DE", {day: "2-digit", month: "short"})}</span></div>`).join("") : `<p class="mut">In diesem Jahr noch keine erreichten Meilensteine.</p>`}</div>
-    <div class="row" style="margin-top:18px"><button type="button" class="btn sec" data-act="year-share" data-y="${y}">Als Bild teilen</button><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>Schließen</button></div>`, async () => {});
+    <div class="sheet-actions"><button type="button" class="btn sec" data-act="year-share" data-y="${y}">Als Bild teilen</button><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>Schließen</button></div>`, async () => {});
   $("yearSel").onchange = e => openYear(+e.target.value);
 }
 async function shareYear(y) {
   const D = yearData(y), W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
   try { await document.fonts.load('400 80px "Cormorant Garamond"'); } catch (e) {}
   const serif = s => `400 ${s}px "Cormorant Garamond", Georgia, serif`, sans = (s, w = 400) => `${w} ${s}px -apple-system, "Segoe UI", sans-serif`;
-  g.fillStyle = "#f9f8f4"; g.fillRect(0, 0, W, H); g.fillStyle = "#2b2823"; g.fillRect(0, 0, W, 70);
-  g.fillStyle = "#e9e4dc"; g.font = sans(20); g.textAlign = "center"; g.fillText("M E I N   J A H R   A L S   C O A C H", W / 2, 44);
-  g.textAlign = "left"; g.fillStyle = "#be997e"; g.fillRect(90, 160, 50, 2); g.font = sans(20); g.fillText("R Ü C K B L I C K  " + y, 160, 168);
+  g.fillStyle = "#f4f2ec"; g.fillRect(0, 0, W, H);
+  g.textAlign = "left"; g.fillStyle = "#be997e"; g.fillRect(90, 160, 50, 3); g.font = sans(24, 600); g.fillText("RÜCKBLICK " + y, 160, 170);
   g.fillStyle = "#2b2823"; g.font = serif(92); g.fillText(PROFILE.name ? `${PROFILE.name}s Jahr` : "Mein Jahr", 90, 280);
-  g.fillStyle = "#4d5c49"; g.font = "italic " + serif(92); g.fillText(String(y), 90, 380);
+  g.fillStyle = "#4d5c49"; g.font = "italic " + serif(92); g.fillText("als Coach", 90, 380);
   const stats = [[D.ms.length, "Meilensteine"], [fmtN(D.steps), "Challenge-Schritte"], [D.days, "aktive Tage"]];
-  stats.forEach((s, i) => { const x = 90 + i * 310; g.fillStyle = "#2b2823"; g.font = serif(110); g.fillText(String(s[0]), x, 560); g.fillStyle = "#7a746c"; g.font = sans(20); g.fillText(s[1].toUpperCase(), x, 600); });
+  stats.forEach((s, i) => { const x = 90 + i * 310; g.fillStyle = "#2b2823"; g.font = sans(96, 300); g.fillText(String(s[0]), x, 550); g.fillStyle = "#7a746c"; g.font = sans(26, 500); g.fillText(s[1], x, 600); });
   g.strokeStyle = "#e6e1d8"; g.lineWidth = 2; g.beginPath(); g.moveTo(90, 650); g.lineTo(W - 90, 650); g.stroke();
   let yy = 720; D.ms.slice(-8).forEach(m => { g.font = sans(34); g.fillStyle = "#2b2823"; g.fillText(m.icon, 90, yy); g.font = serif(40); g.fillText(m.title.length > 38 ? m.title.slice(0, 37) + "…" : m.title, 150, yy);
-    g.font = sans(20); g.fillStyle = "#7a746c"; g.textAlign = "right"; g.fillText(parse(m.date).toLocaleDateString("de-DE", {day: "2-digit", month: "short"}), W - 90, yy); g.textAlign = "left"; yy += 66; });
+    g.font = sans(24); g.fillStyle = "#7a746c"; g.textAlign = "right"; g.fillText(parse(m.date).toLocaleDateString("de-DE", {day: "2-digit", month: "short"}), W - 90, yy); g.textAlign = "left"; yy += 66; });
   if (!D.ms.length) { g.font = "italic " + serif(44); g.fillStyle = "#7a746c"; g.fillText("Der Weg beginnt mit dem ersten Schritt.", 90, yy); }
-  const L = level(xp()); g.fillStyle = "#4d5c49"; g.fillRect(90, H - 150, W - 180, 76); g.fillStyle = "#fff"; g.font = sans(22, 500); g.textAlign = "center";
-  g.fillText(`${L.icon}  LEVEL ${L.i + 1} · ${L.name.toUpperCase()}`, W / 2, H - 103);
+  const L = level(xp()); g.fillStyle = "#4d5c49"; g.beginPath(); (g.roundRect ? g.roundRect(90, H - 150, W - 180, 80, 40) : g.rect(90, H - 150, W - 180, 80)); g.fill();
+  g.fillStyle = "#fff"; g.font = sans(28, 600); g.textAlign = "center"; g.fillText(`${L.icon}  Level ${L.i + 1} · ${L.name}`, W / 2, H - 100);
   const blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], `jahresrueckblick-${y}.png`, {type: "image/png"});
   try { if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], title: `Mein Jahr ${y}`});
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -597,7 +624,7 @@ $("jsonIn").onchange = async e => { const f = e.target.files[0]; if (!f) return;
 /* ---------- Geschenk & Einrichtung ---------- */
 function showGift(replay) {
   const g = $("gift"); g.classList.remove("hidden");
-  g.innerHTML = `<div class="lbl" style="color:#be997e;margin-bottom:60px">Für ${esc(GIFT.to)}</div>
+  g.innerHTML = `<div class="lbl" style="color:#d0ad92;margin-bottom:60px">Für ${esc(GIFT.to)}</div>
     <div class="box" id="giftBox"><div class="lid"><div class="bow"></div></div><div class="b"></div></div><div class="hint">Zum Auspacken tippen</div>`;
   $("giftBox").onclick = () => {
     $("giftBox").classList.add("open"); g.querySelector(".hint").remove(); if (navigator.vibrate) navigator.vibrate(60);
@@ -605,7 +632,7 @@ function showGift(replay) {
     setTimeout(() => {
       g.innerHTML = `<div class="letter"><div class="eyebrow" style="justify-content:center">Ein Geschenk für dich</div>
         <h2>${esc(GIFT.title)} <em>🎄</em></h2>${GIFT.text.map(p => `<p>${esc(p)}</p>`).join("")}<div class="sig">${esc(GIFT.from)}</div>
-        <div class="row" style="justify-content:center;margin-top:24px"><button class="btn" id="giftGo">${replay ? "Schließen" : "Meine Reise beginnen →"}</button></div></div>`;
+        <div class="row" style="justify-content:center;margin-top:24px"><button type="button" class="btn" id="giftGo">${replay ? "Schließen" : "Meine Reise beginnen →"}</button></div></div>`;
       $("giftGo").onclick = async () => { g.classList.add("hidden"); if (!replay) { await setMeta("giftOpened", true); onboarding(0); } };
     }, 1100);
   };
@@ -613,7 +640,7 @@ function showGift(replay) {
 function onboarding(step) {
   const o = $("onb"); o.classList.remove("hidden");
   const dots = `<div class="steps">${[0, 1, 2, 3].map(i => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
-  const nav = (nextLabel) => `<div class="row" style="margin-top:26px"><button class="btn link" id="obSkip">Überspringen</button><span style="flex:1"></span><button class="btn" id="obNext">${nextLabel}</button></div>`;
+  const nav = (nextLabel) => `<div class="row" style="margin-top:26px"><button type="button" class="btn link" id="obSkip">Überspringen</button><span style="flex:1"></span><button type="button" class="btn" id="obNext">${nextLabel}</button></div>`;
   if (step === 0) {
     o.innerHTML = `<div class="wrap">${dots}<div class="eyebrow">Schritt 1 von 4</div><h2>Erzähl mir <em>kurz</em> von dir</h2>
       <p class="mut">Damit die App dich persönlich begrüßt und deine Tage zählen kann.</p>
@@ -643,7 +670,7 @@ function onboarding(step) {
     o.innerHTML = `<div class="wrap">${dots}<div class="eyebrow">Schritt 4 von 4</div><h2>Hast du ein <em>Backup</em>?</h2>
       <p class="mut">Wenn du die App schon auf einem anderen Gerät genutzt hast, kannst du deine Daten jetzt übernehmen. Sonst starte einfach direkt.</p>
       <input type="file" id="obFile" accept=".json,application/json" class="hidden">
-      <div class="row" style="margin-top:26px"><button class="btn sec" id="obImp">Backup importieren</button><span style="flex:1"></span><button class="btn" id="obNext">Ohne Import starten →</button></div></div>`;
+      <div class="row" style="margin-top:26px"><button type="button" class="btn sec" id="obImp">Backup importieren</button><span style="flex:1"></span><button type="button" class="btn" id="obNext">Ohne Import starten →</button></div></div>`;
     $("obImp").onclick = () => $("obFile").click();
     $("obFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { if (await importBackupFile(f)) finishOnb(); } catch (err) { alert("Import fehlgeschlagen: " + err.message); } };
   }
@@ -651,7 +678,7 @@ function onboarding(step) {
   const sk = $("obSkip"); if (sk) sk.onclick = () => onboarding(step + 1);
   o.scrollTop = 0;
 }
-async function finishOnb() { await setMeta("onboarded", true); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); }
+async function finishOnb() { await setMeta("onboarded", true); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); if (waitingSW) applyUpdate(); }
 
 /* ---------- Theme ---------- */
 const THEME_KEYS = {p: "cP", p2: "cP2", bg: "cBg", card: "cCard"};
@@ -681,7 +708,7 @@ async function seedDemo() {
 
 /* ---------- Navigation & Aktionen ---------- */
 function goTab(t) {
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x.dataset.t === t));
+  document.querySelectorAll("nav button").forEach(x => { const on = x.dataset.t === t; x.classList.toggle("active", on); x.setAttribute("aria-current", on ? "page" : "false"); });
   ["fo", "ms", "ch", "st", "se"].forEach(k => $("tab-" + k).classList.toggle("hidden", k !== t)); window.scrollTo(0, 0); if (t === "fo") renderDash();
 }
 const ACTIONS = {
@@ -702,39 +729,48 @@ const ACTIONS = {
   "demo-open": () => { location.href = "./?demo=1"; },
   "demo-exit": () => { location.href = "./"; },
   "demo-reset": () => { if (!confirm("Testdaten zurücksetzen?")) return; db.close(); const r = indexedDB.deleteDatabase(DB_NAME); r.onsuccess = r.onerror = r.onblocked = () => location.reload(); },
-  "dismiss": async () => { await setMeta("remindDismissed", today()); renderReminders(); },
+  "dismiss": async () => { await setMeta("remindDismissed", today()); remOpen = false; renderReminders(); },
+  "rem-toggle": () => { remOpen = !remOpen; renderReminders(); },
+  "points-info": pointsInfo,
   "year": () => openYear(), "year-share": el => shareYear(+el.dataset.y),
-  "apply-update": () => { if (waitingSW) waitingSW.postMessage("skipWaiting"); }
+  "apply-update": () => applyUpdate()
 };
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el || !ACTIONS[el.dataset.act]) return; e.preventDefault(); e.stopPropagation(); ACTIONS[el.dataset.act](el); });
 $("metricSel").onchange = () => renderST();
 
+/* ---------- Kompakter Titel beim Scrollen ---------- */
+if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => $("navbar").classList.toggle("show", !e.isIntersecting), {rootMargin: "-50px 0px 0px 0px"}).observe($("greet"));
+
 /* ---------- Service Worker & Auto-Update ---------- */
-  const BUILD = "__BUILD__"; // wird beim Deployment automatisch gesetzt
-  let waitingSW = null;
-  const busy = () => $("dlg").open || !$("onb").classList.contains("hidden") || !$("gift").classList.contains("hidden");
-  function applyUpdate() { if (waitingSW) { waitingSW.postMessage("skipWaiting"); waitingSW = null; } }
-  function offerUpdate(w) { waitingSW = w; if (busy()) $("updateBanner").classList.remove("hidden"); else applyUpdate(); }
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => {
-      if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
-      reg.addEventListener("updatefound", () => { const n = reg.installing;
-        n.addEventListener("statechange", () => { if (n.state === "installed" && navigator.serviceWorker.controller) offerUpdate(n); }); });
-      let last = 0;
-      const check = () => { if (navigator.onLine && Date.now() - last > 60e3) { last = Date.now(); reg.update().catch(() => {}); } };
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
-      window.addEventListener("online", check);
-      setInterval(check, 30 * 60e3);
-    }).catch(() => {});
-    $("dlg").addEventListener("close", () => { if (waitingSW) setTimeout(applyUpdate, 300); });
-    let reloading = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
-  }
+let waitingSW = null;
+const busy = () => $("dlg").open || !$("onb").classList.contains("hidden") || !$("gift").classList.contains("hidden");
+function applyUpdate() { if (waitingSW) { waitingSW.postMessage("skipWaiting"); waitingSW = null; } }
+function offerUpdate(w) { waitingSW = w; if (busy()) $("updateBanner").classList.remove("hidden"); else applyUpdate(); }
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
+    reg.addEventListener("updatefound", () => { const n = reg.installing;
+      n.addEventListener("statechange", () => { if (n.state === "installed" && navigator.serviceWorker.controller) offerUpdate(n); }); });
+    let last = 0;
+    const check = () => { if (navigator.onLine && Date.now() - last > 60e3) { last = Date.now(); reg.update().catch(() => {}); } };
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    window.addEventListener("online", check);
+    setInterval(check, 30 * 60e3);
+  }).catch(() => {});
+  $("dlg").addEventListener("close", () => { if (waitingSW) setTimeout(applyUpdate, 300); });
+  let reloading = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && db) loadAll(); }); // Datum wechselt über Nacht
 
 /* ---------- Start ---------- */
 (async () => {
-  if (DEMO) { $("topbar").classList.add("demo"); $("topbar").innerHTML = "Meine Reise als <b>Coach · Testmodus</b>"; $("demoBanner").classList.remove("hidden"); }
+  if (DEMO) { const tb = $("topbar"); tb.classList.add("demo");
+    tb.innerHTML = `<span>🧪 Testmodus · Beispieldaten</span><button type="button" data-act="demo-reset">Zurücksetzen</button><button type="button" data-act="demo-exit">Beenden</button>`; }
   db = await openDB();
   await migrateStored();
+  const lastBuild = await getMeta("build", null);
+  if (lastBuild && lastBuild !== BUILD) setTimeout(() => toast("✨ App wurde aktualisiert"), 600);
+  await setMeta("build", BUILD);
   const added = await syncPresets();
   if (DEMO) await seedDemo();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
