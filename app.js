@@ -709,18 +709,26 @@ const ACTIONS = {
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el || !ACTIONS[el.dataset.act]) return; e.preventDefault(); e.stopPropagation(); ACTIONS[el.dataset.act](el); });
 $("metricSel").onchange = () => renderST();
 
-/* ---------- Service Worker ---------- */
-let waitingSW = null;
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").then(reg => {
-    const show = w => { waitingSW = w; $("updateBanner").classList.remove("hidden"); };
-    if (reg.waiting) show(reg.waiting);
-    reg.addEventListener("updatefound", () => { const n = reg.installing; n.addEventListener("statechange", () => { if (n.state === "installed" && navigator.serviceWorker.controller) show(n); }); });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update(); });
-  }).catch(() => {});
-  let reloading = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
-}
-document.addEventListener("visibilitychange", () => { if (!document.hidden && db) loadAll(); }); // Datum wechselt über Nacht
+/* ---------- Service Worker & Auto-Update ---------- */
+  const BUILD = "__BUILD__"; // wird beim Deployment automatisch gesetzt
+  let waitingSW = null;
+  const busy = () => $("dlg").open || !$("onb").classList.contains("hidden") || !$("gift").classList.contains("hidden");
+  function applyUpdate() { if (waitingSW) { waitingSW.postMessage("skipWaiting"); waitingSW = null; } }
+  function offerUpdate(w) { waitingSW = w; if (busy()) $("updateBanner").classList.remove("hidden"); else applyUpdate(); }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => {
+      if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
+      reg.addEventListener("updatefound", () => { const n = reg.installing;
+        n.addEventListener("statechange", () => { if (n.state === "installed" && navigator.serviceWorker.controller) offerUpdate(n); }); });
+      let last = 0;
+      const check = () => { if (navigator.onLine && Date.now() - last > 60e3) { last = Date.now(); reg.update().catch(() => {}); } };
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+      window.addEventListener("online", check);
+      setInterval(check, 30 * 60e3);
+    }).catch(() => {});
+    $("dlg").addEventListener("close", () => { if (waitingSW) setTimeout(applyUpdate, 300); });
+    let reloading = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
+  }
 
 /* ---------- Start ---------- */
 (async () => {
