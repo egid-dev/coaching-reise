@@ -278,4 +278,20 @@ textarea{min-height:90px}
 .letter{border-radius:16px}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--txt);color:var(--bg);padding:13px 20px;border-radius:999px;font-size:15px;font-weight:500;opacity:0;transition:all .4s;z-index:1002;max-width:90vw;text-align:center;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.2)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+/* Gewichtung & Belohnungen */
+.badge.w{background:color-mix(in srgb,var(--p2) 20%,transparent);color:color-mix(in srgb,var(--p2) 70%,var(--txt))}
+.tier-note{margin:-4px 0 6px;color:var(--p2);font-weight:600;font-size:14px}
+.rw-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:.5px solid var(--line);font-size:15px}
+.rw-row.lock{opacity:.75}
+.rw-row b,.rw b{font-weight:600;display:block}
+.rw-ic{font-size:40px;width:76px;height:76px;border-radius:22px;background:color-mix(in srgb,var(--p2) 16%,var(--card));display:flex;align-items:center;justify-content:center;margin:0 auto 8px}
+.rw-ic.sm{font-size:22px;width:44px;height:44px;border-radius:13px;margin:0;flex-shrink:0}
+.rw-big{text-align:center;padding:16px 8px;border-bottom:.5px solid var(--line)}
+.rw-big h4{font-family:"Cormorant Garamond",ui-serif,Georgia,serif;font-weight:400;font-size:28px;margin:4px 0 6px;line-height:1.1}
+.rw-big p{margin:0;line-height:1.5}
+.rw-sign{font-family:"Cormorant Garamond",ui-serif,Georgia,serif;font-style:italic;font-size:24px;color:var(--p);text-align:center;margin:16px 0 6px}
+.rwlist .rw{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:.5px solid var(--line)}
+.rwlist .rw p{margin:4px 0 8px;font-size:14.5px;line-height:1.45}
+.rwlist .rw.lock{opacity:.55}
+.rwlist .rw.red .rw-ic{filter:saturate(.6)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

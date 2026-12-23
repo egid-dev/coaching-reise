@@ -4,7 +4,8 @@
    Neue Einträge einfach mit neuer id ergänzen – sie erscheinen
    beim nächsten Update automatisch bei Maria, ohne ihre Daten
    zu verändern. Gelöschte Einträge kommen nicht zurück.
-   xp = Punkte statt Standard (Meilenstein 100, Buch 50)
+   xp = Gewichtung (Standard: Meilenstein 100, Buch 50)
+        200 = wichtig · 350 = großer Erfolg · 500 = Durchbruch
    from = frühere Titel – werden automatisch auf den neuen Titel umbenannt
    ========================================================= */
 
@@ -18,6 +19,38 @@ const GIFT = {
   from: "Dein dich über alles liebender Ehemann 😘"
 };
 
+/* =========================================================
+   BELOHNUNGEN – von Egid für jedes neue Level.
+   level = Levelnummer (1–12). Text frei anpassbar.
+   Sichtbar: alle erreichten + die nächste. Danach: Überraschung.
+   ========================================================= */
+const REWARD_SIGN = "Dein Egid ❤️";
+const REWARDS = [
+  { level: 1,  icon: "💌", title: "Ein handgeschriebener Liebesbrief",
+    text: "Der erste Schritt ist der mutigste. Dafür bekommst du einen Brief von mir – mit allem, was ich an dir bewundere. Und deine Lieblingsschokolade dazu." },
+  { level: 2,  icon: "🥐", title: "Ausschlafen & Frühstück ans Bett",
+    text: "Ein Wochenendmorgen gehört dir: Ich stehe mit den Kindern auf, du schläfst aus – und dann gibt es Frühstück ans Bett." },
+  { level: 3,  icon: "🛁", title: "Ein freier Abend nur für dich",
+    text: "Ich bringe die Kinder ins Bett und halte dir den Rücken frei. Du entscheidest: Badewanne, Buch, Yoga oder ein Abend mit einer Freundin." },
+  { level: 4,  icon: "💆‍♀️", title: "Eine professionelle Massage",
+    text: "Du trägst so viel – für deine Klient:innen, für uns, für die Kinder. Jetzt wirst du mal getragen: Termin bei einer Massage deiner Wahl, ich mache den Rest." },
+  { level: 5,  icon: "🍷", title: "Dinner zu zweit",
+    text: "Ein Abend nur wir beide im Restaurant deiner Wahl. Den Babysitter organisiere ich – du musst nur hübsch sein (bist du eh)." },
+  { level: 6,  icon: "🌿", title: "Ein ganzer freier Tag für dich",
+    text: "Ein voller Tag ohne Verpflichtungen. Ich mache mit den Kindern einen Ausflug – und du tust genau das, worauf du Lust hast." },
+  { level: 7,  icon: "🧖‍♀️", title: "Wellness-Tag im Spa",
+    text: "Ein Tag in Therme oder Spa – allein oder mit deiner besten Freundin. Eintritt und Behandlung gehen auf mich, um die Kinder kümmere ich mich." },
+  { level: 8,  icon: "🎁", title: "Ein Herzenswunsch für dein Business",
+    text: "Für die Coachin in dir: ein Seminar, ein Bücherpaket oder etwas Schönes für deinen Arbeitsplatz – du wünschst es dir, ich schenke es dir." },
+  { level: 9,  icon: "🏨", title: "Eine Nacht zu zweit im Hotel",
+    text: "Eine Übernachtung nur wir zwei in einem schönen Hotel. Die Kinder sind bei Oma & Opa oder bestens betreut – alles organisiert." },
+  { level: 10, icon: "🧘‍♀️", title: "Ein Auszeit-Wochenende für dich",
+    text: "Ein ganzes Wochenende nur für dich – Retreat, Wandern, Stille. Ich halte zu Hause mit den Kindern die Stellung." },
+  { level: 11, icon: "🗺️", title: "Ein langes Wochenende zu zweit",
+    text: "Drei Tage wir zwei, an einem Ort deiner Wahl. Planung, Buchung und Kinderbetreuung übernehme ich." },
+  { level: 12, icon: "✈️", title: "Unsere große Reise",
+    text: "Du hast den Weitblick erreicht. Dafür gibt es eine große Reise – als Familie oder nur wir zwei. Du entscheidest das Ziel, ich mache den Rest." }
+];
 /* Vorbelegung unter Daten → Persönlich (wird einmalig übernommen) */
 const PROFILE_DEFAULTS = { name: "Maria", start: "2023-10-01" };
 
@@ -26,39 +59,39 @@ const CATEGORIES = ["Business", "Coaching", "Sichtbarkeit", "Studium", "Weiterbi
 /* legacy = Titel aus App-Version 1.x (damit bestehende Einträge erkannt werden) */
 const MILESTONE_PRESETS = [
   // Business
-  { id: "ms-anmeldung",       icon: "🏛️", category: "Business", title: "Selbständigkeit angemeldet", legacy: "Selbständigkeit angemeldet" },
+  { id: "ms-anmeldung",       icon: "🏛️", category: "Business", title: "Selbständigkeit angemeldet", legacy: "Selbständigkeit angemeldet", xp: 350 },
   { id: "ms-steuernummer",    icon: "🔢", category: "Business", title: "Steuernummer erhalten" },
   { id: "ms-geschaeftskonto", icon: "🏦", category: "Business", title: "Geschäftskonto eröffnet" },
   { id: "ms-versicherung",    icon: "🛡️", category: "Business", title: "Berufshaftpflicht abgeschlossen" },
-  { id: "ms-preise",          icon: "🏷️", category: "Business", title: "Angebote & Preise festgelegt" },
+  { id: "ms-preise",          icon: "🏷️", category: "Business", title: "Angebote & Preise festgelegt", xp: 200 },
   { id: "ms-vertrag",         icon: "📜", category: "Business", title: "Coaching-Vertrag, AGB & Datenschutz fertig" },
   { id: "ms-buchhaltung",     icon: "📒", category: "Business", title: "Buchhaltung eingerichtet" },
-  { id: "ms-erste-rechnung",  icon: "🧾", category: "Business", title: "Erste Rechnung geschrieben", legacy: "Erste Rechnung geschrieben" },
-  { id: "ms-erste-zahlung",   icon: "💶", category: "Business", title: "Erster Zahlungseingang" },
-  { id: "ms-steuererklaerung",icon: "📑", category: "Business", title: "Erste Steuererklärung", legacy: "Erste Steuererklärung" },
-  { id: "ms-umsatz-1000",     icon: "💰", category: "Business", title: "1.000 € Umsatz" },
-  { id: "ms-kosten-gedeckt",  icon: "📈", category: "Business", title: "Erster Monat, der alle Kosten deckt" },
-  { id: "ms-umsatz-10000",    icon: "💎", category: "Business", title: "10.000 € Umsatz" },
+  { id: "ms-erste-rechnung",  icon: "🧾", category: "Business", title: "Erste Rechnung geschrieben", legacy: "Erste Rechnung geschrieben", xp: 200 },
+  { id: "ms-erste-zahlung",   icon: "💶", category: "Business", title: "Erster Zahlungseingang", xp: 200 },
+  { id: "ms-steuererklaerung",icon: "📑", category: "Business", title: "Erste Steuererklärung", legacy: "Erste Steuererklärung", xp: 200 },
+  { id: "ms-umsatz-1000",     icon: "💰", category: "Business", title: "1.000 € Umsatz", xp: 200 },
+  { id: "ms-kosten-gedeckt",  icon: "📈", category: "Business", title: "Erster Monat, der alle Kosten deckt", xp: 350 },
+  { id: "ms-umsatz-10000",    icon: "💎", category: "Business", title: "10.000 € Umsatz", xp: 500 },
   // Coaching
-  { id: "ms-erstes-coaching",  icon: "🎯", category: "Coaching", title: "Erstes Coaching", legacy: "Erstes Coaching" },
+  { id: "ms-erstes-coaching",  icon: "🎯", category: "Coaching", title: "Erstes Coaching", legacy: "Erstes Coaching", xp: 200 },
   { id: "ms-erstgespraech",    icon: "☕", category: "Coaching", title: "Erstes kostenloses Klarheitsgespräch" },
-  { id: "ms-erstes-bezahltes", icon: "🤝", category: "Coaching", title: "Erstes bezahltes Coaching", legacy: "Erstes bezahltes Coaching" },
-  { id: "ms-erster-prozess",   icon: "🗓️", category: "Coaching", title: "Ersten 3-Monats-Prozess gebucht" },
-  { id: "ms-prozess-fertig",   icon: "✅", category: "Coaching", title: "Ersten Coaching-Prozess abgeschlossen" },
+  { id: "ms-erstes-bezahltes", icon: "🤝", category: "Coaching", title: "Erstes bezahltes Coaching", legacy: "Erstes bezahltes Coaching", xp: 350 },
+  { id: "ms-erster-prozess",   icon: "🗓️", category: "Coaching", title: "Ersten 3-Monats-Prozess gebucht", xp: 200 },
+  { id: "ms-prozess-fertig",   icon: "✅", category: "Coaching", title: "Ersten Coaching-Prozess abgeschlossen", xp: 200 },
   { id: "ms-unternehmer",      icon: "💼", category: "Coaching", title: "Erste:r Unternehmer:in als Klient:in" },
   { id: "ms-testimonial",      icon: "⭐", category: "Coaching", title: "Erstes Testimonial", legacy: "Erstes Testimonial" },
   { id: "ms-empfehlung",       icon: "💬", category: "Coaching", title: "Erste Weiterempfehlung" },
-  { id: "ms-workshop",         icon: "👥", category: "Coaching", title: "Erster Workshop / Gruppenformat" },
+  { id: "ms-workshop",         icon: "👥", category: "Coaching", title: "Erster Workshop / Gruppenformat", xp: 200 },
   { id: "ms-retreat-angebot",  icon: "🏞️", category: "Coaching", title: "Retreat-Angebot ausgearbeitet", xp: 200 },
   { id: "ms-retreat-location", icon: "🏡", category: "Coaching", title: "Location für das erste Retreat gefunden" },
-  { id: "ms-erstes-retreat",   icon: "🌄", category: "Coaching", title: "Erstes Retreat durchgeführt", xp: 300 },
-  { id: "ms-10-coachings",     icon: "🔟", category: "Coaching", title: "10 Coachings", legacy: "10 Coachings" },
-  { id: "ms-50-coachings",     icon: "🌟", category: "Coaching", title: "50 Coachings" },
-  { id: "ms-100-coachings",    icon: "💯", category: "Coaching", title: "100 Coachings" },
+  { id: "ms-erstes-retreat",   icon: "🌄", category: "Coaching", title: "Erstes Retreat durchgeführt", xp: 350 },
+  { id: "ms-10-coachings",     icon: "🔟", category: "Coaching", title: "10 Coachings", legacy: "10 Coachings", xp: 200 },
+  { id: "ms-50-coachings",     icon: "🌟", category: "Coaching", title: "50 Coachings", xp: 350 },
+  { id: "ms-100-coachings",    icon: "💯", category: "Coaching", title: "100 Coachings", xp: 500 },
   // Sichtbarkeit
   { id: "ms-linkedin-profil", icon: "🪪", category: "Sichtbarkeit", title: "LinkedIn-Profil erstellt", legacy: "LinkedIn-Profil erstellt" },
   { id: "ms-fotos",           icon: "📸", category: "Sichtbarkeit", title: "Professionelle Portraitfotos" },
-  { id: "ms-website",         icon: "🌐", category: "Sichtbarkeit", title: "Website live", legacy: "Website live" },
+  { id: "ms-website",         icon: "🌐", category: "Sichtbarkeit", title: "Website live", legacy: "Website live", xp: 200 },
   { id: "ms-erster-post",     icon: "✍️", category: "Sichtbarkeit", title: "Erster LinkedIn-Post", legacy: "Erster LinkedIn-Post" },
   { id: "ms-erster-blog",     icon: "📝", category: "Sichtbarkeit", title: "Erster Blogartikel", legacy: "Erster Blogartikel" },
   { id: "ms-google-profil",   icon: "📍", category: "Sichtbarkeit", title: "Google-Unternehmensprofil eingerichtet" },
@@ -66,10 +99,12 @@ const MILESTONE_PRESETS = [
   { id: "ms-newsletter",      icon: "📬", category: "Sichtbarkeit", title: "Erster Newsletter verschickt" },
   { id: "ms-100-follower",    icon: "👋", category: "Sichtbarkeit", title: "100 LinkedIn-Follower", legacy: "100 LinkedIn-Follower" },
   { id: "ms-1000-impressionen", icon: "🚀", category: "Sichtbarkeit", title: "Post mit über 1.000 Impressionen" },
-  { id: "ms-500-follower",    icon: "📣", category: "Sichtbarkeit", title: "500 LinkedIn-Follower" },
-  { id: "ms-vortrag",         icon: "🎙️", category: "Sichtbarkeit", title: "Erster Vortrag oder Podcast-Auftritt" },
+  { id: "ms-500-follower",    icon: "📣", category: "Sichtbarkeit", title: "500 LinkedIn-Follower", xp: 200 },
+  { id: "ms-vortrag",         icon: "🎙️", category: "Sichtbarkeit", title: "Erster Vortrag oder Podcast-Auftritt", xp: 200 },
+  { id: "ms-buch-idee",       icon: "💡", category: "Sichtbarkeit", title: "Idee & Konzept für mein erstes eigenes Buch" },
+  { id: "ms-eigenes-buch",    icon: "📕", category: "Sichtbarkeit", title: "Erstes eigenes Buch veröffentlicht", xp: 500 },
   // Studium (FernUni Hagen, B.Sc. Psychologie). Anwendung: 3 von 4 AF-Modulen – das nicht gewählte einfach löschen.
-  { id: "ms-immatrikulation", icon: "🎒", category: "Studium", title: "Immatrikulation Psychologie-Studium" },
+  { id: "ms-immatrikulation", icon: "🎒", category: "Studium", title: "Immatrikulation Psychologie-Studium", xp: 200 },
   { id: "ms-modul-m1",  icon: "📘", category: "Studium", title: "Modul 1 · Einführung in die Psychologie & wiss. Arbeiten", from: ["Modul M1 bestanden"] },
   { id: "ms-modul-m2",  icon: "📘", category: "Studium", title: "Modul 2 · Statistik", from: ["Modul M2 bestanden"] },
   { id: "ms-modul-m3",  icon: "📘", category: "Studium", title: "Modul 3a · Allgemeine Psychologie I (Kognition)", from: ["Modul M3 bestanden"] },
@@ -88,17 +123,17 @@ const MILESTONE_PRESETS = [
   { id: "ms-130-ects",   icon: "🔑", category: "Studium", title: "130 ECTS – Zulassung zur Bachelorarbeit", xp: 200 },
   { id: "ms-kurs-ba",    icon: "📝", category: "Studium", title: "Kurs BA · Begleitkurs Bachelorarbeit" },
   { id: "ms-ba-thema",   icon: "💡", category: "Studium", title: "Thema der Bachelorarbeit steht" },
-  { id: "ms-ba-abgabe",  icon: "📬", category: "Studium", title: "Bachelorarbeit abgegeben", xp: 300 },
+  { id: "ms-ba-abgabe",  icon: "📬", category: "Studium", title: "Bachelorarbeit abgegeben", xp: 350 },
   { id: "ms-studium",    icon: "🎓", category: "Studium", title: "Bachelorabschluss Psychologie", xp: 500, from: ["Psychologie-Studium abgeschlossen"] },
   // Weiterbildung
-  { id: "ms-ausbildung",      icon: "🎓", category: "Weiterbildung", title: "Zertifizierte Ausbildung Systemisches Coaching" },
+  { id: "ms-ausbildung",      icon: "🎓", category: "Weiterbildung", title: "Zertifizierte Ausbildung Systemisches Coaching", xp: 350 },
   { id: "ms-erste-fortbildung", icon: "📚", category: "Weiterbildung", title: "Erste Fortbildung", legacy: "Erste Fortbildung" },
-  { id: "ms-traumasensibel",  icon: "🌿", category: "Weiterbildung", title: "Weiterbildung Neurosystemische Integration & traumasensibles Coaching" },
+  { id: "ms-traumasensibel",  icon: "🌿", category: "Weiterbildung", title: "Weiterbildung Neurosystemische Integration & traumasensibles Coaching", xp: 200 },
   { id: "ms-supervision",     icon: "🪞", category: "Weiterbildung", title: "Erste Supervision" },
   { id: "ms-intervision",     icon: "🔄", category: "Weiterbildung", title: "Intervisionsgruppe gefunden" },
   { id: "ms-fachtagung",      icon: "🎤", category: "Weiterbildung", title: "Erste Fachtagung / Kongress besucht" },
   { id: "ms-zusatzzertifikat", icon: "📜", category: "Weiterbildung", title: "Zusätzliche Zertifizierung (z. B. Team- oder Business-Coaching)", xp: 200 },
-  { id: "ms-eigene-methode",  icon: "🧩", category: "Weiterbildung", title: "Eigene Coaching-Methode / eigenes Tool entwickelt" },
+  { id: "ms-eigene-methode",  icon: "🧩", category: "Weiterbildung", title: "Eigene Coaching-Methode / eigenes Tool entwickelt", xp: 200 },
   // Gelesene Bücher (Status „erreicht“ = gelesen, sonst Leseliste). Notiz = Autor:in
   { id: "bk-trauma-in-dir",       icon: "📖", category: "Gelesene Bücher", title: "Das Trauma in dir", note: "Verena König" },
   { id: "bk-kind-in-dir",         icon: "📖", category: "Gelesene Bücher", title: "Das Kind in dir muss Heimat finden", note: "Stefanie Stahl" },
@@ -124,11 +159,11 @@ const MILESTONE_PRESETS = [
   // Persönlich
   { id: "ms-arbeitsplatz",    icon: "🪴", category: "Persönlich", title: "Eigenen Arbeitsplatz eingerichtet" },
   { id: "ms-urlaub",          icon: "🏖️", category: "Persönlich", title: "Erster Urlaub als Selbständige" },
-  { id: "ms-ein-jahr",        icon: "🎂", category: "Persönlich", title: "1 Jahr selbständig" },
+  { id: "ms-ein-jahr",        icon: "🎂", category: "Persönlich", title: "1 Jahr selbständig", xp: 200 },
   { id: "ms-jahresrueckblick",icon: "📖", category: "Persönlich", title: "Ersten Jahresrückblick geschrieben" },
-  { id: "ms-zwei-jahre",      icon: "🎂", category: "Persönlich", title: "2 Jahre selbständig" },
-  { id: "ms-drei-jahre",      icon: "🎂", category: "Persönlich", title: "3 Jahre selbständig" },
-  { id: "ms-fuenf-jahre",     icon: "🏅", category: "Persönlich", title: "5 Jahre selbständig", xp: 300 },
+  { id: "ms-zwei-jahre",      icon: "🎂", category: "Persönlich", title: "2 Jahre selbständig", xp: 200 },
+  { id: "ms-drei-jahre",      icon: "🎂", category: "Persönlich", title: "3 Jahre selbständig", xp: 200 },
+  { id: "ms-fuenf-jahre",     icon: "🏅", category: "Persönlich", title: "5 Jahre selbständig", xp: 350 },
   { id: "ms-freie-tage",      icon: "🌿", category: "Persönlich", title: "Feste freie Tage etabliert" },
   { id: "ms-auszeit",         icon: "🧘", category: "Persönlich", title: "Eine Woche komplett offline" },
   { id: "ms-eigenes-coaching",icon: "🪞", category: "Persönlich", title: "Eigene Supervision / eigenes Coaching für mich" },

@@ -6,7 +6,7 @@
    - Neue Felder: SCHEMA_VERSION erhöhen + normalizeMs/normalizeCh ergänzen.
    - Inhalte (Meilensteine/Challenges) in data.js pflegen.
    ========================================================= */
-const APP_VERSION = "2.3.0";
+const APP_VERSION = "2.4.0";
 const SCHEMA_VERSION = 2;
 const DEMO = new URLSearchParams(location.search).has("demo");
 const DB_NAME = DEMO ? "coaching-journey-demo" : "coaching-journey";
@@ -84,7 +84,7 @@ const setMeta = (k, v) => put("meta", {key: k, value: v});
 /* ---------- Datenformat / Migration ---------- */
 function normalizeMs(m) {
   return Object.assign({icon:"🏁", title:"", category:"", status:"geplant", date:"", targetDate:"", note:"",
-    reflection:"", mood:"", photo:"", presetId:"", order:9999, createdAt:Date.now()}, m);
+    reflection:"", mood:"", photo:"", xp:"", presetId:"", order:9999, createdAt:Date.now()}, m);
 }
 function normalizeCh(c) {
   return Object.assign({title:"", type:"goal", target:10, current:0, unit:"", deadline:"", history:[], presetId:"", order:9999, createdAt:Date.now()}, c);
@@ -147,13 +147,13 @@ async function applyPresetUpdates() {
 /* Vorbelegung Name/Startdatum (einmalig) */
 async function applyProfileDefaults() {
   if (typeof PROFILE_DEFAULTS === "undefined" || await getMeta("profileDefaultsApplied", false)) return;
-  if (PROFILE_DEFAULTS.name) await setMeta("name", PROFILE_DEFAULTS.name);
-  if (PROFILE_DEFAULTS.start) await setMeta("start", PROFILE_DEFAULTS.start);
+  if (PROFILE_DEFAULTS.name && !(await getMeta("name", ""))) await setMeta("name", PROFILE_DEFAULTS.name);
+  if (PROFILE_DEFAULTS.start && !(await getMeta("start", ""))) await setMeta("start", PROFILE_DEFAULTS.start);
   await setMeta("profileDefaultsApplied", true);
 }
 
 /* ---------- State ---------- */
-let MS = [], CH = [], ST = [], LOG = [], PROFILE = {name:"", start:""};
+let MS = [], CH = [], ST = [], LOG = [], PROFILE = {name:"", start:""}, REDEEMED = {};
 let msFilter = "all", catFilter = "", chFilter = "all", remOpen = false;
 async function logActivity() { LOG.push(today()); if (LOG.length > 5000) LOG = LOG.slice(-5000); await setMeta("activity", LOG); }
 async function loadAll() {
@@ -161,6 +161,7 @@ async function loadAll() {
   MS = MS.map(normalizeMs); CH = CH.map(normalizeCh);
   LOG = await getMeta("activity", []);
   PROFILE = {name: await getMeta("name", ""), start: await getMeta("start", "")};
+  REDEEMED = await getMeta("rewardsRedeemed", {}) || {};
   renderAll();
 }
 
@@ -186,7 +187,11 @@ function completedPeriods(c) {
 }
 
 /* ---------- Punkte & Level ---------- */
-function msPoints(m) { const p = MILESTONE_PRESETS.find(x => x.id === m.presetId); return p && p.xp ? p.xp : m.category === BOOK_CAT ? XP.book : XP.ms; }
+function msBase(m) { const p = MILESTONE_PRESETS.find(x => x.id === m.presetId); return p && p.xp ? p.xp : m.category === BOOK_CAT ? XP.book : XP.ms; }
+function msPoints(m) { return +m.xp > 0 ? +m.xp : msBase(m); }
+/* Gewichtung: wichtige Meilensteine zählen mehr */
+const TIERS = [[500, "Durchbruch", "✦✦✦"], [350, "Großer Erfolg", "✦✦"], [200, "Wichtig", "✦"]];
+const tierOf = pts => TIERS.find(t => pts >= t[0]) || null;
 /* Alle Punkte mit Datum – Grundlage für Level und „Wachstum letzte 30 Tage“ */
 function xpEvents() {
   const ev = [];
@@ -211,7 +216,49 @@ function xp() { return Math.max(0, xpEvents().reduce((a, e) => a + e[1], 0)); }
 function xpSince(days) { const from = addDays(today(), -days); return Math.max(0, xpEvents().filter(e => e[0] && e[0] > from).reduce((a, e) => a + e[1], 0)); }
 function level(x) { let i = 0; LEVELS.forEach((l, j) => { if (x >= l[0]) i = j; }); const nx = LEVELS[i+1];
   return {i, icon: LEVELS[i][1], name: LEVELS[i][2], from: LEVELS[i][0], to: nx ? nx[0] : null, next: nx}; }
-function levelCheck(before) { const L = level(xp()); if (L.i > before) setTimeout(() => { confetti(70); toast(`${L.icon} Neues Level erreicht: ${L.name}!`, 4500); }, 900); }
+function levelCheck(before) { const L = level(xp()); if (L.i > before) setTimeout(() => { confetti(70); checkRewards(); }, 900); }
+/* ---------- Belohnungen von Egid ---------- */
+const hasRewards = () => typeof REWARDS !== "undefined" && REWARDS.length;
+const rewardFor = i => hasRewards() ? REWARDS.find(r => r.level === i + 1) : null;
+const overlayOpen = () => !$("onb").classList.contains("hidden") || !$("gift").classList.contains("hidden");
+async function checkRewards() {
+  if (!hasRewards() || overlayOpen()) return;
+  if ($("dlg").open) { $("dlg").addEventListener("close", () => setTimeout(checkRewards, 300), {once: true}); return; }
+  const L = level(xp()), seen = await getMeta("rewardSeen", -1);
+  if (L.i <= seen) return;
+  await setMeta("rewardSeen", L.i);
+  const news = []; for (let i = seen + 1; i <= L.i; i++) { const r = rewardFor(i); if (r) news.push([i, r]); }
+  if (!news.length) { toast(`${L.icon} Neues Level erreicht: ${L.name}!`, 4500); return; }
+  const first = seen < 0 && L.i === 0;
+  openDlg(`<div class="eyebrow">${first ? "Deine erste Belohnung" : "Neues Level erreicht"}</div>
+    <h3>${L.icon} ${first ? "Für deinen <em>Mut</em>" : `Level ${L.i + 1} · <em>${L.name}</em>`}</h3>
+    ${news.length > 1 ? `<p class="mut">Du hast gleich ${news.length} Belohnungen freigeschaltet:</p>` : ""}
+    ${news.map(([i, r]) => `<div class="rw-big"><div class="rw-ic">${r.icon}</div><div class="lbl">Level ${i + 1} · ${LEVELS[i][2]}</div><h4>${esc(r.title)}</h4><p>${esc(r.text)}</p></div>`).join("")}
+    <div class="rw-sign">${esc(typeof REWARD_SIGN !== "undefined" ? REWARD_SIGN : "")}</div>
+    <p class="mut" style="text-align:center">Einlösen kannst du sie jederzeit unter „Fortschritt“ → „Deine Belohnungen“.</p>
+    ${closeBar("Danke ❤️")}`, async () => {});
+  confetti(50);
+}
+function rewardsCard() {
+  if (!hasRewards()) return "";
+  const L = level(xp()), got = REWARDS.filter(r => r.level <= L.i + 1), open = got.filter(r => !REDEEMED[r.level]);
+  const next = REWARDS.find(r => r.level > L.i + 1), show = open[open.length - 1] || got[got.length - 1];
+  return `<div class="card rwcard" style="margin-top:12px"><div class="row" style="margin:0"><span class="lbl" style="flex:1">Deine Belohnungen ❤️</span><span class="mut"><span class="num">${got.length}</span> / <span class="num">${REWARDS.length}</span>${open.length ? ` · ${open.length} offen` : ""}</span></div>
+    ${show ? `<div class="rw-row"><div class="rw-ic sm">${show.icon}</div><div style="flex:1;min-width:0"><b>${esc(show.title)}</b><div class="mut">${REDEEMED[show.level] ? "✓ eingelöst am " + fmtD(REDEEMED[show.level]) : "Freigeschaltet – noch offen"}</div></div></div>` : ""}
+    ${next ? `<div class="rw-row lock"><div class="rw-ic sm">🔒</div><div style="flex:1;min-width:0"><b>${esc(next.title)}</b><div class="mut">ab Level ${next.level} · ${LEVELS[next.level - 1][1]} ${LEVELS[next.level - 1][2]} · noch <span class="num">${fmtN(LEVELS[next.level - 1][0] - xp())}</span> Punkte</div></div></div>` : ""}
+    <button class="btn sec sm" data-act="rewards" style="margin-top:12px">Alle Belohnungen</button></div>`;
+}
+function rewardsDlg() {
+  const L = level(xp()), nextLvl = (REWARDS.find(r => r.level > L.i + 1) || {}).level;
+  openDlg(`<div class="eyebrow">Von Egid für dich</div><h3>Deine <em>Belohnungen</em></h3>
+    <p class="mut">Für jedes neue Level wartet eine Überraschung – und sie werden immer größer. Markiere, was wir schon eingelöst haben.</p>
+    <div class="rwlist">${REWARDS.map(r => { const ok = r.level <= L.i + 1, peek = r.level === nextLvl, red = REDEEMED[r.level], lv = LEVELS[r.level - 1];
+      return `<div class="rw ${ok ? "" : "lock"} ${red ? "red" : ""}"><div class="rw-ic sm">${ok || peek ? r.icon : "🎁"}</div><div style="flex:1;min-width:0">
+        <div class="lbl">Level ${r.level} · ${lv[1]} ${lv[2]}</div><b>${ok || peek ? esc(r.title) : "Überraschung"}</b>
+        ${ok ? `<p>${esc(r.text)}</p><button type="button" class="btn ${red ? "sec" : ""} sm" data-act="reward-redeem" data-l="${r.level}">${red ? "✓ Eingelöst am " + fmtD(red) : "Als eingelöst markieren"}</button>`
+          : `<div class="mut">${peek ? `noch <span class="num">${fmtN(lv[0] - xp())}</span> Punkte` : `ab <span class="num">${fmtN(lv[0])}</span> Punkten`}</div>`}</div></div>`; }).join("")}</div>
+    <div class="rw-sign">${esc(typeof REWARD_SIGN !== "undefined" ? REWARD_SIGN : "")}</div>${closeBar()}`, async () => {});
+}
 
 /* ---------- Aktivität ---------- */
 function activityDates() {
@@ -305,12 +352,12 @@ function levelCard() {
 }
 function levelInfo() {
   const L = level(xp());
-  const rows = [["🏁 Meilenstein erreicht", "+" + XP.ms], ["📖 Buch gelesen", "+" + XP.book], ["🎓 Großer Meilenstein (Retreat, Bachelor)", "+200 bis +500"], ["🪞 Reflexion festgehalten", "+" + XP.refl],
+  const rows = [["🏁 Meilenstein erreicht", "+" + XP.ms], ["✦ Wichtiger Meilenstein", "+200"], ["✦✦ Großer Erfolg (z. B. erstes bezahltes Coaching)", "+350"], ["✦✦✦ Durchbruch (Bachelor, eigenes Buch)", "+500"], ["📖 Buch gelesen", "+" + XP.book], ["🪞 Reflexion festgehalten", "+" + XP.refl],
     ["➕ Challenge-Schritt", "+" + XP.step], ["🔥 Woche/Monat geschafft", "+" + XP.period], ["🏆 Ziel-Challenge geschafft", "+" + XP.goal], ["📊 Stats-Eintrag", "+" + XP.stat]];
-  openDlg(`<h3>So wächst dein <em>Garten</em></h3><p class="mut">Punkte gibt es für alles, was dich voranbringt. Die Abstände zwischen den Level werden größer – die oberen Stufen brauchen Ausdauer.</p>
+  openDlg(`<h3>So wächst dein <em>Garten</em></h3><p class="mut">Punkte gibt es für alles, was dich voranbringt. Wichtige Meilensteine zählen mehr. Die Abstände zwischen den Level werden größer – und für jedes neue Level gibt es eine Belohnung von Egid ❤️</p>
     <div class="list">${rows.map(r => `<div class="li"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join("")}</div>
     <h3 style="font-size:22px;margin:22px 0 8px">Alle Level</h3>
-    <div class="list">${LEVELS.map((l, i) => `<div class="li ${i === L.i ? "cur" : ""} ${i > L.i ? "lock" : ""}"><span>${l[1]}&nbsp; ${i + 1}. ${l[2]}</span><b class="num">${fmtN(l[0])}</b></div>`).join("")}</div>
+    <div class="list">${LEVELS.map((l, i) => `<div class="li ${i === L.i ? "cur" : ""} ${i > L.i ? "lock" : ""}"><span>${l[1]}&nbsp; ${i + 1}. ${l[2]}${rewardFor(i) && i <= L.i ? ` <small>${rewardFor(i).icon}</small>` : ""}</span><b class="num">${fmtN(l[0])}</b></div>`).join("")}</div>
     ${closeBar()}`, async () => {});
 }
 function periodicSummary() {
@@ -342,6 +389,7 @@ function renderDash() {
   $("dash").innerHTML = `${hero}
     <h2 class="sec-t">Dein <em>Wachstum</em></h2>
     ${levelCard()}
+    ${rewardsCard()}
     <div class="grid g2" style="margin-top:12px">
       <div class="card ringcard">${ring(MS.length ? doneN / MS.length : 0, 130, 8, `${MS.length ? Math.round(doneN / MS.length * 100) : 0} %`, "ERREICHT")}<span class="lbl"><span class="num">${doneN}</span> von <span class="num">${MS.length}</span> Meilensteinen</span></div>
       <div class="card ringcard streak"><b class="num">${streak}</b><span class="lbl">${plural(streak, "Woche", "Wochen")} in Folge aktiv 🔥</span>
@@ -394,7 +442,7 @@ function renderHeader() {
 function msCard(m) {
   const done = m.status === "erreicht", book = m.category === BOOK_CAT;
   return `<div class="card ms ${done ? "done" : "plan"}" data-act="edit-ms" data-id="${m.id}"><div class="ic">${esc(m.icon || "🏁")}</div>
-    <div style="flex:1;min-width:0"><h3>${esc(m.title)}</h3>${m.note ? `<div class="mut" style="margin:-2px 0 6px">${esc(m.note)}</div>` : ""}<span class="badge ${done ? "ok" : "plan"}">${done ? (book ? "✓ gelesen" : "✓ erreicht") : (book ? "Leseliste" : "geplant")}</span>${m.category ? `<span class="badge">${esc(m.category)}</span>` : ""}${m.mood ? `<span class="badge">${m.mood}</span>` : ""}
+    <div style="flex:1;min-width:0"><h3>${esc(m.title)}</h3>${m.note ? `<div class="mut" style="margin:-2px 0 6px">${esc(m.note)}</div>` : ""}<span class="badge ${done ? "ok" : "plan"}">${done ? (book ? "✓ gelesen" : "✓ erreicht") : (book ? "Leseliste" : "geplant")}</span>${(t => t ? `<span class="badge w" title="${t[1]} · ${msPoints(m)} Punkte">${t[2]} ${t[1]}</span>` : "")(tierOf(msPoints(m)))}${m.category ? `<span class="badge">${esc(m.category)}</span>` : ""}${m.mood ? `<span class="badge">${m.mood}</span>` : ""}
       <div class="mut" style="margin-top:4px">${done ? fmtD(m.date) : (m.targetDate ? "Ziel: " + fmtD(m.targetDate) : "")}</div></div>
     ${done ? "" : `<button class="btn sm" data-act="achieve" data-id="${m.id}">${book ? "Gelesen!" : "Geschafft!"}</button>`}</div>`;
 }
@@ -528,6 +576,7 @@ function editMilestone(id) {
     <div><label>Bereich</label><select name="category">${["", ...CATEGORIES].map(c => `<option value="${esc(c)}" ${m.category === c ? "selected" : ""}>${c || "–"}</option>`).join("")}${m.category && !CATEGORIES.includes(m.category) ? `<option selected>${esc(m.category)}</option>` : ""}</select></div></div>
     <label>Titel</label><input name="title" required value="${esc(m.title)}">
     <label>Status</label><select name="status"><option value="geplant" ${m.status === "geplant" ? "selected" : ""}>${book ? "auf der Leseliste" : "geplant"}</option><option value="erreicht" ${m.status === "erreicht" ? "selected" : ""}>${book ? "gelesen" : "erreicht"}</option></select>
+    <label>Bedeutung</label><select name="xp"><option value="">Standard (${msBase(m)} Punkte${tierOf(msBase(m)) ? " · " + tierOf(msBase(m))[1] : ""})</option>${[[100, "Normal"], [200, "✦ Wichtig"], [350, "✦✦ Großer Erfolg"], [500, "✦✦✦ Durchbruch"]].map(([v, l]) => `<option value="${v}" ${+m.xp === v ? "selected" : ""}>${l} · ${v} Punkte</option>`).join("")}</select>
     <div class="two"><div><label>${book ? "Gelesen am" : "Erreicht am"}</label>${dateField("date", m.date)}</div><div><label>Zieldatum</label>${dateField("targetDate", m.targetDate)}</div></div>
     <label>${book ? "Autor:in / Notiz" : "Notiz"}</label><textarea name="note" style="min-height:50px">${esc(m.note)}</textarea>
     <h3 style="font-size:22px;margin:22px 0 0">Reflexion</h3>
@@ -537,7 +586,7 @@ function editMilestone(id) {
   async (fd, act) => {
     if (act === "del") { await del("milestones", m.id); return loadAll(); }
     const was = m.status === "erreicht", before = level(xp()).i;
-    Object.assign(m, {icon: fd.get("icon"), title: fd.get("title").trim(), category: fd.get("category"), status: fd.get("status"), date: fd.get("date"), targetDate: fd.get("targetDate"), note: fd.get("note")});
+    Object.assign(m, {icon: fd.get("icon"), title: fd.get("title").trim(), category: fd.get("category"), status: fd.get("status"), date: fd.get("date"), targetDate: fd.get("targetDate"), note: fd.get("note"), xp: fd.get("xp") || ""});
     if (m.status === "erreicht" && !m.date) m.date = today();
     await applyReflection(m, fd);
     await put("milestones", m); if (!was && m.status === "erreicht") { await logActivity(); confetti(); }
@@ -547,7 +596,8 @@ function editMilestone(id) {
 async function achieve(id) {
   const m = MS.find(x => x.id === id), before = level(xp()).i, book = m.category === BOOK_CAT;
   m.status = "erreicht"; m.date = m.date || today(); await put("milestones", m); await logActivity(); await loadAll(); confetti();
-  openDlg(`<div class="eyebrow">${book ? "Gelesen" : "Geschafft"}</div><h3>${esc(m.icon)} ${esc(m.title)}</h3>
+  const tr = tierOf(msPoints(m));
+  openDlg(`<div class="eyebrow">${book ? "Gelesen" : "Geschafft"} · +${msPoints(m)} Punkte</div><h3>${esc(m.icon)} ${esc(m.title)}</h3>${tr ? `<p class="tier-note">${tr[2]} ${tr[1]} – das ist ein besonderer Schritt!</p>` : ""}
     <p class="mut">Nimm dir einen Moment. Du kannst das auch überspringen und später im Tagebuch ergänzen.</p>
     <label>Wann?</label>${dateField("date", m.date)}
     <label>Wie fühlt es sich an?</label>${moodPicker("")}
@@ -680,10 +730,11 @@ async function importBackupFile(f) {
   d = migrateBackup(d);
   if (!confirm(`Backup vom ${new Date(d.exportedAt).toLocaleString("de-DE")} wiederherstellen?\nAktuelle Daten werden ersetzt.`)) return false;
   for (const s of ["milestones", "challenges", "stats"]) { await clear(s); for (const o of d[s]) await put(s, o); }
-  const keepGift = await getMeta("giftOpened", false), keepOnb = await getMeta("onboarded", false), keepPD = await getMeta("profileDefaultsApplied", false);
+  const keepGift = await getMeta("giftOpened", false), keepOnb = await getMeta("onboarded", false), keepPD = await getMeta("profileDefaultsApplied", false), keepSeen = await getMeta("rewardSeen", -1);
   await clear("meta"); for (const m of d.meta || []) await put("meta", m);
   await setMeta("schemaVersion", SCHEMA_VERSION); await setMeta("seeded", true);
   if (keepGift) await setMeta("giftOpened", true); if (keepOnb) await setMeta("onboarded", true); if (keepPD) await setMeta("profileDefaultsApplied", true);
+  if ((await getMeta("rewardSeen", -1)) < keepSeen) await setMeta("rewardSeen", keepSeen);
   await syncPresets(); await applyPresetUpdates(); applyTheme(await getMeta("theme", null)); await loadAll(); return true;
 }
 $("jsonIn").onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = "";
@@ -695,7 +746,6 @@ const firstRun = () => { try { return localStorage.getItem(FIRST) || ""; } catch
 const setFirstRun = v => { try { localStorage.setItem(FIRST, v); } catch (e) {} };
 function showGift(replay) {
   const g = $("gift"); g.classList.remove("hidden");
-  const toTour = !replay && !firstRun();
   g.innerHTML = `<div class="lbl" style="color:#be997e;margin-bottom:60px">Für ${esc(GIFT.to)}</div>
     <div class="box" id="giftBox"><div class="lid"><div class="bow"></div></div><div class="b"></div></div><div class="hint">Zum Auspacken tippen</div>`;
   $("giftBox").onclick = () => {
@@ -704,9 +754,9 @@ function showGift(replay) {
     setTimeout(() => {
       g.innerHTML = `<div class="letter"><div class="eyebrow" style="justify-content:center">Ein Geschenk für dich</div>
         <h2>${esc(GIFT.title)} <em>🎄</em></h2>${GIFT.text.map(p => `<p>${esc(p)}</p>`).join("")}<div class="sig">${esc(GIFT.from)}</div>
-        <div class="row" style="justify-content:center;margin-top:24px"><button class="btn" id="giftGo">${replay ? "Schließen" : toTour ? "Erst mal umschauen →" : "Meine Reise beginnen →"}</button></div></div>`;
+        <div class="row" style="justify-content:center;margin-top:24px"><button class="btn" id="giftGo">${replay ? "Schließen" : "Meine Reise beginnen →"}</button></div></div>`;
       $("giftGo").onclick = async () => { g.classList.add("hidden"); if (replay) return; await setMeta("giftOpened", true);
-        if (toTour) { setFirstRun("tour"); location.href = "./?demo=1"; } else onboarding(0); };
+        onboarding(0); };
     }, 1100);
   };
 }
@@ -717,8 +767,9 @@ function tourWelcome() {
       <div class="li"><span>🌱 <b>Fortschritt</b> – Tage, Level, Bereiche, Auszeichnungen</span></div>
       <div class="li"><span>🏁 <b>Meilensteine</b> – abhaken, reflektieren, Bücher, Tagebuch</span></div>
       <div class="li"><span>🔥 <b>Challenges</b> – Routinen pro Woche und Monat</span></div>
-      <div class="li"><span>📈 <b>Stats</b> – LinkedIn, Coachings, Stunden, Rechnungen</span></div></div>
-    <p class="mut">Probier ruhig alles aus – nichts davon landet in deinen echten Daten. Wenn du bereit bist, tippe oben auf <b>„Meine Reise starten“</b>.</p>
+      <div class="li"><span>📈 <b>Stats</b> – LinkedIn, Coachings, Stunden, Rechnungen</span></div>
+      <div class="li"><span>❤️ <b>Belohnungen</b> – für jedes neue Level eine Überraschung</span></div></div>
+    <p class="mut">Probier ruhig alles aus – nichts davon landet in deinen echten Daten. Wenn du bereit bist, tippe oben auf <b>„Meine Reise starten“</b> – dann wartet noch eine kleine Überraschung, bevor du deine eigene Reise einrichtest.</p>
     ${closeBar("Los geht’s")}`, async () => {});
 }
 function onboarding(step) {
@@ -762,7 +813,7 @@ function onboarding(step) {
   const sk = $("obSkip"); if (sk) sk.onclick = () => onboarding(step + 1);
   o.scrollTop = 0;
 }
-async function finishOnb() { await setMeta("onboarded", true); setFirstRun("done"); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); }
+async function finishOnb() { await setMeta("onboarded", true); setFirstRun("done"); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); setTimeout(checkRewards, 1200); }
 
 /* ---------- Theme ---------- */
 const THEME_KEYS = {p: "cP", p2: "cP2", bg: "cBg", card: "cCard"};
@@ -789,6 +840,7 @@ async function seedDemo() {
     for (let w = 0; w < 10; w++) { const k = n.type === "monthly" ? 3 : 1; if (Math.random() < .8) for (let j = 0; j < (n.type === "goal" ? 1 : n.target); j++) n.history.push({d: addDays(t, -w * 7 * k - j), n: 1}); }
     if (n.type === "goal") n.current = Math.min(n.target, n.history.length);
     await put("challenges", n); }
+  await setMeta("rewardsRedeemed", {1: addDays(t, -300), 2: addDays(t, -200)});
   await setMeta("demoSeeded", true);
 }
 
@@ -818,6 +870,10 @@ const ACTIONS = {
   "dismiss": async () => { await setMeta("remindDismissed", today()); renderReminders(); },
   "year": () => openYear(), "year-share": el => shareYear(+el.dataset.y),
   "level-info": () => levelInfo(),
+  "rewards": () => rewardsDlg(),
+  "reward-redeem": async el => { const l = el.dataset.l, r = Object.assign({}, REDEEMED);
+    if (r[l]) { if (!confirm("Doch noch nicht eingelöst?")) return; delete r[l]; } else { r[l] = today(); confetti(30); }
+    await setMeta("rewardsRedeemed", r); REDEEMED = r; renderDash(); rewardsDlg(); },
   "rem-toggle": () => { remOpen = !remOpen; renderReminders(); },
   "metric": el => { $("metricSel").value = el.dataset.k; renderST(); $("chartCard").scrollIntoView({behavior: "smooth", block: "center"}); },
   "apply-update": () => { if (waitingSW) waitingSW.postMessage("skipWaiting"); }
@@ -851,10 +907,17 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && db
 
 /* ---------- Start ---------- */
 (async () => {
+  /* Allererster Start: zuerst die Vorschau mit Beispieldaten, danach Geschenk & Einrichtung */
+  if (!DEMO && !firstRun()) {
+    db = await openDB();
+    const fresh = !(await getMeta("seeded", false)) && !(await getMeta("giftOpened", false));
+    setFirstRun(fresh ? "tour" : "done");
+    if (fresh) { db.close(); location.replace("./?demo=1"); return; }
+  }
   const tour = DEMO && firstRun() === "tour";
   if (DEMO) { document.body.classList.add("demo"); $("demoActions").classList.remove("hidden");
     if (tour) { document.querySelector('[data-act="demo-exit"]').textContent = "Meine Reise starten →"; document.querySelector('[data-act="demo-reset"]').classList.add("hidden"); $("demoLabel").textContent = "Vorschau"; } }
-  db = await openDB();
+  if (!db) db = await openDB();
   await migrateStored();
   const added = await syncPresets();
   await applyPresetUpdates();
@@ -866,4 +929,5 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && db
   if (added > 0 && await getMeta("onboarded", false)) setTimeout(() => toast(`✨ ${added} neue ${plural(added, "Vorschlag", "Vorschläge")} für Meilensteine & Challenges`, 5000), 800);
   if (!(await getMeta("giftOpened", false))) showGift();
   else if (!(await getMeta("onboarded", false))) onboarding(0);
+  else setTimeout(checkRewards, 1200);
 })();

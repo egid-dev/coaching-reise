@@ -1,4 +1,4 @@
-# Meine Coaching-Reise – v2.3
+# Meine Coaching-Reise – v2.4
 
 ## Dateien
 - index.html – Grundgerüst (keine Verbindungen zu fremden Servern)
@@ -12,10 +12,12 @@
 ## Inhalte ergänzen (data.js)
 - Neuer Eintrag = neue Zeile mit NEUER id. Erscheint beim nächsten Update automatisch.
 - id nie ändern oder wiederverwenden. Gelöschtes kommt nicht zurück.
+- Gewichtung: xp 200 = wichtig, 350 = großer Erfolg, 500 = Durchbruch (auch je Meilenstein in der App änderbar).
+- Belohnungen: REWARDS in data.js (level 1–12, Text frei anpassbar).
 - Bücher: Bereich "Gelesene Bücher", note = Autor:in, Status erreicht = gelesen.
 
 ## Erster Start
-Geschenk → Vorschau im Testmodus (Beispieldaten) → „Meine Reise starten“ → Einrichtung.
+Vorschau im Testmodus (Beispieldaten) → „Meine Reise starten“ → Geschenk → Einrichtung.
 
 ## Update ausliefern
 APP_VERSION (app.js) und CACHE (sw.js) erhöhen, geänderte Dateien hochladen. Daten bleiben erhalten.
