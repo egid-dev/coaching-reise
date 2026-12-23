@@ -6,7 +6,7 @@
    - Neue Felder: SCHEMA_VERSION erhöhen + normalizeMs/normalizeCh ergänzen.
    - Inhalte (Meilensteine/Challenges) in data.js pflegen.
    ========================================================= */
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.2.1";
 const SCHEMA_VERSION = 2;
 const DEMO = new URLSearchParams(location.search).has("demo");
 const DB_NAME = DEMO ? "coaching-journey-demo" : "coaching-journey";
