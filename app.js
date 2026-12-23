@@ -6,7 +6,7 @@
    - Neue Felder: SCHEMA_VERSION erhöhen + normalizeMs/normalizeCh ergänzen.
    - Inhalte (Meilensteine/Challenges) in data.js pflegen.
    ========================================================= */
-const APP_VERSION = "2.2.1";
+const APP_VERSION = "2.3.0";
 const SCHEMA_VERSION = 2;
 const DEMO = new URLSearchParams(location.search).has("demo");
 const DB_NAME = DEMO ? "coaching-journey-demo" : "coaching-journey";
@@ -15,11 +15,14 @@ const STORES = ["milestones", "challenges", "stats", "meta"];
 
 const METRICS = [{k:"followers",l:"LinkedIn Follower",s:"Follower",g:"LinkedIn"},{k:"connections",l:"LinkedIn Kontakte",s:"Kontakte",g:"LinkedIn"},
   {k:"impressions",l:"LinkedIn Impressionen",s:"Impressionen",g:"LinkedIn"},{k:"profileViews",l:"Profilaufrufe",s:"Profilaufrufe",g:"LinkedIn"},
-  {k:"coachings",l:"Coachings gesamt",s:"Coachings",g:"Coaching"},{k:"clients",l:"Klient:innen",s:"Klient:innen",g:"Coaching"},{k:"revenue",l:"Umsatz (€)",s:"Umsatz",g:"Business",eur:true}];
+  {k:"coachings",l:"Coachings gesamt",s:"Coachings",g:"Coaching"},{k:"coachingHours",l:"Coaching-Stunden gesamt",s:"Coaching-Stunden",g:"Coaching"},
+  {k:"clients",l:"Klient:innen",s:"Klient:innen",g:"Coaching",wide:true},
+  {k:"invoices",l:"Rechnungen gesamt",s:"Rechnungen",g:"Business"},{k:"revenue",l:"Umsatz (€)",s:"Umsatz",g:"Business",eur:true}];
+const BOOK_CAT = "Gelesene Bücher";
 /* Level: bewusst ansteigende Abstände – die oberen Stufen brauchen echte Ausdauer */
 const LEVELS = [[0,"🌰","Samenkorn"],[400,"🌱","Keimling"],[1000,"🌿","Sprössling"],[1800,"🪴","Wurzeln schlagen"],[2800,"🌳","Junger Baum"],
   [4000,"🌷","Knospe"],[5500,"🌸","Blüte"],[7500,"🍎","Erste Früchte"],[10000,"🧺","Reiche Ernte"],[13000,"🏡","Eigener Garten"],[17000,"🌲","Wald"],[22000,"🏔️","Weitblick"]];
-const XP = {ms: 100, refl: 25, step: 2, period: 25, goal: 100, stat: 5};
+const XP = {ms: 100, book: 50, refl: 25, step: 2, period: 25, goal: 100, stat: 5};
 const MOODS = [["😌","ruhig"],["🙂","gut"],["🤩","begeistert"],["💪","stolz"],["🥹","berührt"],["😅","aufgeregt"]];
 const TYPE_LABEL = {goal:"Ziel", weekly:"Wöchentlich", monthly:"Monatlich"};
 
@@ -121,7 +124,7 @@ async function syncPresets() {
     }
   }
   for (const [i, p] of MILESTONE_PRESETS.entries()) if (!applied.has(p.id)) {
-    await put("milestones", normalizeMs({id:p.id, presetId:p.id, icon:p.icon, title:p.title, category:p.category, order:i}));
+    await put("milestones", normalizeMs({id:p.id, presetId:p.id, icon:p.icon, title:p.title, category:p.category, note:p.note || "", order:i}));
     applied.add(p.id); added++;
   }
   for (const [i, p] of CHALLENGE_PRESETS.entries()) if (!applied.has(p.id)) {
@@ -135,8 +138,9 @@ async function syncPresets() {
 
 /* Titel/Bereich/Icon geänderter Vorlagen übernehmen – nur wenn Maria den Eintrag nicht selbst umbenannt hat */
 async function applyPresetUpdates() {
+  const msAll = await all("milestones");
   for (const p of MILESTONE_PRESETS) if (p.from) {
-    const m = (await all("milestones")).find(x => x.presetId === p.id);
+    const m = msAll.find(x => x.presetId === p.id);
     if (m && p.from.includes(m.title)) { Object.assign(m, {title: p.title, category: p.category, icon: p.icon}); await put("milestones", m); }
   }
 }
@@ -182,7 +186,7 @@ function completedPeriods(c) {
 }
 
 /* ---------- Punkte & Level ---------- */
-function msPoints(m) { const p = MILESTONE_PRESETS.find(x => x.id === m.presetId); return p && p.xp ? p.xp : XP.ms; }
+function msPoints(m) { const p = MILESTONE_PRESETS.find(x => x.id === m.presetId); return p && p.xp ? p.xp : m.category === BOOK_CAT ? XP.book : XP.ms; }
 /* Alle Punkte mit Datum – Grundlage für Level und „Wachstum letzte 30 Tage“ */
 function xpEvents() {
   const ev = [];
@@ -259,13 +263,14 @@ function badges() {
   const chDone = CH.filter(c => !isPeriodic(c) && c.current >= c.target).length;
   const bestStreak = Math.max(0, ...CH.map(chStreak)), refl = MS.filter(m => m.reflection).length;
   const cat = c => { const a = MS.filter(m => m.category === c); return [a.filter(m => m.status === "erreicht").length, a.length]; };
-  const [sv, sn] = cat("Sichtbarkeit"), [bv, bn] = cat("Business"), [uv, un] = cat("Studium"), L = level(xp());
+  const [sv, sn] = cat("Sichtbarkeit"), [bv, bn] = cat("Business"), [uv, un] = cat("Studium"), [bk] = cat(BOOK_CAT), L = level(xp());
   const B = [["👣","Erster Schritt","1 Meilenstein",done.length,1],["✋","Fünf","5 Meilensteine",done.length,5],["🔟","Zehn","10 Meilensteine",done.length,10],
     ["🏔️","Gipfel","25 Meilensteine",done.length,25],["🏆","Zielstrebig","1 Ziel-Challenge",chDone,1],["🎖️","Durchhalterin","3 Ziel-Challenges",chDone,3],
     ["🔁","Rhythmus","4 Perioden in Folge",bestStreak,4],["🔥","Im Flow","4 Wochen in Folge aktiv",weekStreak(),4],
     ["🪞","Reflektiert","5 Reflexionen",refl,5],["💯","100 Tage","selbständig",d,100],["🎂","1 Jahr","selbständig",d,365],["🗓️","1.000 Tage","selbständig",d,1000],
     ["📊","Zahlenmensch","5 Stats-Einträge",ST.length,5],["📣","Sichtbar","alle Sichtbarkeits-Meilensteine",sv,sn || 1],
     ["💼","Unternehmerin","alle Business-Meilensteine",bv,bn || 1],["🎓","Studium","alle Studium-Meilensteine",uv,un || 1],
+    ["📖","Leseratte","5 Bücher gelesen",bk,5],["📚","Bücherwurm","15 Bücher gelesen",bk,15],
     ["🌲","Wald","Level „Wald“ erreicht",L.i + 1,LEVELS.length - 1],[LEVELS[LEVELS.length-1][1],"Weitblick","höchstes Level",L.i + 1,LEVELS.length]];
   const ok = b => b[3] >= b[4], n = B.filter(ok).length;
   return `<p class="mut">${n} von ${B.length} freigeschaltet</p><div class="badges">${B.map(b => `<div class="bdg ${ok(b) ? "" : "lock"}"><span class="e">${b[0]}</span><span class="t">${b[1]}</span><small>${b[2]}</small>
@@ -300,7 +305,7 @@ function levelCard() {
 }
 function levelInfo() {
   const L = level(xp());
-  const rows = [["🏁 Meilenstein erreicht", "+" + XP.ms], ["🎓 Großer Meilenstein (Retreat, Bachelor)", "+200 / +500"], ["🪞 Reflexion festgehalten", "+" + XP.refl],
+  const rows = [["🏁 Meilenstein erreicht", "+" + XP.ms], ["📖 Buch gelesen", "+" + XP.book], ["🎓 Großer Meilenstein (Retreat, Bachelor)", "+200 bis +500"], ["🪞 Reflexion festgehalten", "+" + XP.refl],
     ["➕ Challenge-Schritt", "+" + XP.step], ["🔥 Woche/Monat geschafft", "+" + XP.period], ["🏆 Ziel-Challenge geschafft", "+" + XP.goal], ["📊 Stats-Eintrag", "+" + XP.stat]];
   openDlg(`<h3>So wächst dein <em>Garten</em></h3><p class="mut">Punkte gibt es für alles, was dich voranbringt. Die Abstände zwischen den Level werden größer – die oberen Stufen brauchen Ausdauer.</p>
     <div class="list">${rows.map(r => `<div class="li"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join("")}</div>
@@ -315,7 +320,7 @@ function periodicSummary() {
       <div class="mut" style="margin-top:4px">${c.type === "weekly" ? "diese Woche" : "diesen Monat"}${st ? ` · 🔥 ${st}` : ""}</div></div>`; }).join("")}</div>`;
 }
 function renderDash() {
-  const x = xp(), L = level(x), lp = L.to ? (x - L.from) / (L.to - L.from) : 1;
+  const x = xp(), L = level(x);
   const doneN = MS.filter(m => m.status === "erreicht").length;
   let hero;
   if (PROFILE.start && daysSince(PROFILE.start) >= 0) {
@@ -329,7 +334,7 @@ function renderDash() {
   const cats = CATEGORIES.filter(c => MS.some(m => m.category === c));
   const rings = cats.map(c => { const a = MS.filter(m => m.category === c), dn = a.filter(m => m.status === "erreicht").length, ok = a.length && dn === a.length;
     return `<div class="card ringcard ${ok ? "ok" : ""}" data-act="cat" data-c="${esc(c)}" style="cursor:pointer">${ring(a.length ? dn / a.length : 0, 110, 7, `${dn}/${a.length}`, "", ok)}<span class="lbl">${esc(c)}</span>${ok ? `<span class="done-tag">✓ geschafft</span>` : ""}</div>`; }).join("");
-  const nextM = MS.filter(m => m.status !== "erreicht").sort((a, b) => (a.targetDate || "9999").localeCompare(b.targetDate || "9999") || a.order - b.order)[0];
+  const nextM = MS.filter(m => m.status !== "erreicht" && m.category !== BOOK_CAT).sort((a, b) => (a.targetDate || "9999").localeCompare(b.targetDate || "9999") || a.order - b.order)[0];
   const nextCard = nextM ? `<div class="card"><span class="lbl">Nächster Meilenstein</span><div class="ms" style="margin-top:10px" data-act="edit-ms" data-id="${nextM.id}"><div class="ic">${esc(nextM.icon)}</div>
     <div style="flex:1"><h3 style="margin:0">${esc(nextM.title)}</h3><div class="mut">${nextM.targetDate ? (daysSince(nextM.targetDate) <= 0 ? `noch ${-daysSince(nextM.targetDate)} Tage · ${fmtD(nextM.targetDate)}` : `Ziel war ${fmtD(nextM.targetDate)}`) : "Noch ohne Zieldatum"}</div></div>
     <button class="btn sm" data-act="achieve" data-id="${nextM.id}">Geschafft!</button></div></div>` : `<div class="card"><span class="lbl">Nächster Meilenstein</span><p>Alles erreicht! 🎉 Zeit für neue Ziele.</p></div>`;
@@ -358,7 +363,7 @@ async function renderReminders() {
   const box = $("reminders"); const items = [];
   const dismissed = await getMeta("remindDismissed", "");
   const lb = await getMeta("lastBackup", null);
-  if ((lb && Date.now() - lb > 30 * 864e5) || (!lb && (MS.some(m => m.status === "erreicht") || ST.length)))
+  if (!DEMO && ((lb && Date.now() - lb > 30 * 864e5) || (!lb && (MS.some(m => m.status === "erreicht") || ST.length))))
     items.push(["💾 Zeit für ein Backup – das letzte ist länger als 30 Tage her (oder es gibt noch keins).", "export", "Backup erstellen"]);
   if (dismissed !== today()) {
     const lastSt = ST.map(s => s.date).sort().pop(), inst = await getMeta("installed", today());
@@ -387,11 +392,11 @@ function renderHeader() {
   $("sub").textContent = sub; $("totalBar").style.width = MS.length ? (done / MS.length * 100) + "%" : "0";
 }
 function msCard(m) {
-  const done = m.status === "erreicht";
+  const done = m.status === "erreicht", book = m.category === BOOK_CAT;
   return `<div class="card ms ${done ? "done" : "plan"}" data-act="edit-ms" data-id="${m.id}"><div class="ic">${esc(m.icon || "🏁")}</div>
-    <div style="flex:1;min-width:0"><h3>${esc(m.title)}</h3><span class="badge ${done ? "ok" : "plan"}">${done ? "✓ erreicht" : "geplant"}</span>${m.category ? `<span class="badge">${esc(m.category)}</span>` : ""}${m.mood ? `<span class="badge">${m.mood}</span>` : ""}
-      <div class="mut" style="margin-top:4px">${done ? fmtD(m.date) : (m.targetDate ? "Ziel: " + fmtD(m.targetDate) : "")}</div>${m.note ? `<div class="mut" style="margin-top:4px">${esc(m.note)}</div>` : ""}</div>
-    ${done ? "" : `<button class="btn sm" data-act="achieve" data-id="${m.id}">Geschafft!</button>`}</div>`;
+    <div style="flex:1;min-width:0"><h3>${esc(m.title)}</h3>${m.note ? `<div class="mut" style="margin:-2px 0 6px">${esc(m.note)}</div>` : ""}<span class="badge ${done ? "ok" : "plan"}">${done ? (book ? "✓ gelesen" : "✓ erreicht") : (book ? "Leseliste" : "geplant")}</span>${m.category ? `<span class="badge">${esc(m.category)}</span>` : ""}${m.mood ? `<span class="badge">${m.mood}</span>` : ""}
+      <div class="mut" style="margin-top:4px">${done ? fmtD(m.date) : (m.targetDate ? "Ziel: " + fmtD(m.targetDate) : "")}</div></div>
+    ${done ? "" : `<button class="btn sm" data-act="achieve" data-id="${m.id}">${book ? "Gelesen!" : "Geschafft!"}</button>`}</div>`;
 }
 function journalCard(m) {
   return `<div class="card" data-act="edit-ms" data-id="${m.id}" style="cursor:pointer"><div class="row" style="margin:0"><span style="font-size:26px">${esc(m.icon)}</span>
@@ -426,7 +431,7 @@ function chCard(c) {
   return `<div class="card"><div class="row" style="margin:0;align-items:flex-start"><div style="flex:1"><span class="badge">${TYPE_LABEL[c.type]}</span>${!per && c.deadline ? `<span class="badge">bis ${fmtD(c.deadline)}</span>` : ""}
       <h3 style="margin:6px 0 0;font-size:22px">${done ? "🏆 " : ""}${esc(c.title)}</h3></div><button class="btn sec sm" data-act="edit-ch" data-id="${c.id}">✏️</button></div>
     <div class="prog ${done ? "done" : ""}"><div style="width:${p}%"></div></div>
-    <div class="row" style="margin:0"><span style="flex:1"><b class="serif" style="font-size:26px">${fmtN(cc)}</b> / ${fmtN(c.target)} ${esc(c.unit || "")} ${per ? `<span class="mut">${c.type === "weekly" ? "diese Woche" : "diesen Monat"}</span>` : ""}</span>
+    <div class="row" style="margin:0"><span style="flex:1"><b class="num" style="font-size:26px;font-weight:400">${fmtN(cc)}</b> / ${fmtN(c.target)} ${esc(c.unit || "")} ${per ? `<span class="mut">${c.type === "weekly" ? "diese Woche" : "diesen Monat"}</span>` : ""}</span>
       <button class="btn sec sm" data-act="bump" data-id="${c.id}" data-n="-1">−</button><button class="btn sm" data-act="bump" data-id="${c.id}" data-n="1">+1</button></div>
     ${per ? `<div class="mut" style="margin-top:8px">${st ? `🔥 ${st} ${c.type === "weekly" ? plural(st, "Woche", "Wochen") : plural(st, "Monat", "Monate")} in Folge geschafft` : "Schaffe das Ziel, um eine Serie zu starten."}</div>` : ""}
     ${barsHtml}</div>`;
@@ -444,7 +449,7 @@ function renderST() {
     const v = s.filter(r => r[m.k] != null), cur = v[v.length-1], pv = v[v.length-2];
     let d = `<div class="delta flat">${cur ? "Stand " + fmtShort(cur.date) : "noch kein Wert"}</div>`;
     if (cur && pv) { const x = cur[m.k] - pv[m.k]; d = `<div class="delta ${x > 0 ? "up" : x < 0 ? "down" : "flat"}">${x > 0 ? "▲" : x < 0 ? "▼" : "="} <span class="num">${fmtM(m, Math.abs(x))}</span> seit ${fmtShort(pv.date)}</div>`; }
-    return `<button type="button" class="card kpi ${m.eur ? "span2" : ""}" data-act="metric" data-k="${m.k}"><span class="kpi-g">${m.g}</span><span class="kpi-l">${m.s}</span><b class="num">${fmtM(m, cur ? cur[m.k] : null)}</b>${d}</button>`;
+    return `<button type="button" class="card kpi ${m.wide ? "span2" : ""}" data-act="metric" data-k="${m.k}"><span class="kpi-g">${m.g}</span><span class="kpi-l">${m.s}</span><b class="num">${fmtM(m, cur ? cur[m.k] : null)}</b>${d}</button>`;
   }).join("");
   const sel = $("metricSel"), cur = sel.value || "followers";
   sel.innerHTML = METRICS.map(m => `<option value="${m.k}" ${m.k === cur ? "selected" : ""}>${m.l}</option>`).join("");
@@ -494,7 +499,7 @@ function openDlg(html, onSave) {
   d.showModal(); d.scrollTop = 0;
 }
 const btns = (canDel, saveLabel = "Speichern", cancelLabel = "Abbrechen") => `<div class="dlg-actions">${canDel ? `<button class="btn dang" value="del">Löschen</button>` : ""}<span style="flex:1"></span><button class="btn sec" value="cancel" formnovalidate>${cancelLabel}</button><button class="btn" value="save">${saveLabel}</button></div>`;
-const closeBar = () => `<div class="dlg-actions"><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>Schließen</button></div>`;
+const closeBar = (label = "Schließen") => `<div class="dlg-actions"><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>${label}</button></div>`;
 /* Datum: deutsche Anzeige, darüber liegt unsichtbar das native iOS-Datumsfeld */
 const dateField = (name, v, id = "", req = false) => `<div class="datef"><span class="datef-v ${v ? "" : "ph"}">${v ? fmtLong(v) : "Datum wählen"}</span><input type="date" ${name ? `name="${name}"` : ""} ${id ? `id="${id}"` : ""} ${req ? "required" : ""} value="${v || ""}" aria-label="Datum"></div>`;
 function syncDate(i) { const sp = i && i.parentElement && i.parentElement.querySelector(".datef-v"); if (sp) { sp.textContent = i.value ? fmtLong(i.value) : "Datum wählen"; sp.classList.toggle("ph", !i.value); } }
@@ -516,17 +521,18 @@ async function applyReflection(m, fd) {
 }
 function editMilestone(id) {
   const isNew = !MS.find(x => x.id === id);
-  const m = isNew ? normalizeMs({id: uid(), icon: "🏁"}) : MS.find(x => x.id === id);
-  openDlg(`<h3>${isNew ? "Neuer Meilenstein" : "Meilenstein bearbeiten"}</h3>
+  const m = isNew ? normalizeMs({id: uid(), icon: catFilter === BOOK_CAT ? "📖" : "🏁", category: catFilter || ""}) : MS.find(x => x.id === id);
+  const book = m.category === BOOK_CAT;
+  openDlg(`<h3>${isNew ? (book ? "Neues Buch" : "Neuer Meilenstein") : (book ? "Buch bearbeiten" : "Meilenstein bearbeiten")}</h3>
     <div class="two"><div><label>Icon (Emoji)</label><input name="icon" value="${esc(m.icon)}" maxlength="4"></div>
     <div><label>Bereich</label><select name="category">${["", ...CATEGORIES].map(c => `<option value="${esc(c)}" ${m.category === c ? "selected" : ""}>${c || "–"}</option>`).join("")}${m.category && !CATEGORIES.includes(m.category) ? `<option selected>${esc(m.category)}</option>` : ""}</select></div></div>
     <label>Titel</label><input name="title" required value="${esc(m.title)}">
-    <label>Status</label><select name="status"><option value="geplant" ${m.status === "geplant" ? "selected" : ""}>geplant</option><option value="erreicht" ${m.status === "erreicht" ? "selected" : ""}>erreicht</option></select>
-    <div class="two"><div><label>Erreicht am</label>${dateField("date", m.date)}</div><div><label>Zieldatum</label>${dateField("targetDate", m.targetDate)}</div></div>
-    <label>Notiz</label><textarea name="note" style="min-height:50px">${esc(m.note)}</textarea>
+    <label>Status</label><select name="status"><option value="geplant" ${m.status === "geplant" ? "selected" : ""}>${book ? "auf der Leseliste" : "geplant"}</option><option value="erreicht" ${m.status === "erreicht" ? "selected" : ""}>${book ? "gelesen" : "erreicht"}</option></select>
+    <div class="two"><div><label>${book ? "Gelesen am" : "Erreicht am"}</label>${dateField("date", m.date)}</div><div><label>Zieldatum</label>${dateField("targetDate", m.targetDate)}</div></div>
+    <label>${book ? "Autor:in / Notiz" : "Notiz"}</label><textarea name="note" style="min-height:50px">${esc(m.note)}</textarea>
     <h3 style="font-size:22px;margin:22px 0 0">Reflexion</h3>
     <label>Wie hat es sich angefühlt?</label>${moodPicker(m.mood)}
-    <label>Was nimmst du mit?</label><textarea name="reflection">${esc(m.reflection)}</textarea>
+    <label>${book ? "Was nimmst du aus dem Buch mit?" : "Was nimmst du mit?"}</label><textarea name="reflection">${esc(m.reflection)}</textarea>
     ${photoField(m)}${btns(!isNew)}`,
   async (fd, act) => {
     if (act === "del") { await del("milestones", m.id); return loadAll(); }
@@ -539,15 +545,15 @@ function editMilestone(id) {
   });
 }
 async function achieve(id) {
-  const m = MS.find(x => x.id === id), before = level(xp()).i;
+  const m = MS.find(x => x.id === id), before = level(xp()).i, book = m.category === BOOK_CAT;
   m.status = "erreicht"; m.date = m.date || today(); await put("milestones", m); await logActivity(); await loadAll(); confetti();
-  openDlg(`<div class="eyebrow">Geschafft</div><h3>${esc(m.icon)} ${esc(m.title)}</h3>
+  openDlg(`<div class="eyebrow">${book ? "Gelesen" : "Geschafft"}</div><h3>${esc(m.icon)} ${esc(m.title)}</h3>
     <p class="mut">Nimm dir einen Moment. Du kannst das auch überspringen und später im Tagebuch ergänzen.</p>
     <label>Wann?</label>${dateField("date", m.date)}
     <label>Wie fühlt es sich an?</label>${moodPicker("")}
-    <label>Was nimmst du aus diesem Schritt mit?</label><textarea name="reflection" placeholder="Was war schwer? Was hat dich getragen? Worauf bist du stolz?"></textarea>
+    <label>${book ? "Was nimmst du aus dem Buch mit?" : "Was nimmst du aus diesem Schritt mit?"}</label><textarea name="reflection" placeholder="${book ? "Ein Gedanke, ein Satz, eine Idee für deine Coachings …" : "Was war schwer? Was hat dich getragen? Worauf bist du stolz?"}"></textarea>
     ${photoField(m)}${btns(false, "Festhalten", "Überspringen")}`,
-  async fd => { m.date = fd.get("date") || m.date; await applyReflection(m, fd); await put("milestones", m); await loadAll(); if (m.reflection) toast("🪞 Reflexion festgehalten (+20 Punkte)"); });
+  async fd => { m.date = fd.get("date") || m.date; await applyReflection(m, fd); await put("milestones", m); await loadAll(); if (m.reflection) toast(`🪞 Reflexion festgehalten (+${XP.refl} Punkte)`); });
   $("dlg").addEventListener("close", () => levelCheck(before), {once: true});
 }
 function editChallenge(id) {
@@ -577,15 +583,16 @@ async function bump(id, n) {
   if (was < c.target && now >= c.target) {
     confetti();
     if (isPeriodic(c)) { const s = chStreak(c); toast(s > 1 ? `🔥 ${s} ${c.type === "weekly" ? "Wochen" : "Monate"} in Folge – stark!` : `✅ ${c.type === "weekly" ? "Wochenziel" : "Monatsziel"} geschafft!`); }
-    else toast("🏆 Challenge geschafft! +150 Punkte");
+    else toast(`🏆 Challenge geschafft! +${XP.goal} Punkte`);
   }
   levelCheck(before);
 }
 function editStat(id) {
   const s0 = [...ST].sort((a, b) => b.date.localeCompare(a.date))[0] || {}, isNew = !ST.find(x => x.id === id), r = isNew ? {id: uid(), date: today()} : ST.find(x => x.id === id);
-  openDlg(`<h3>${isNew ? "Werte erfassen" : "Werte bearbeiten"}</h3><p class="mut">LinkedIn-Zahlen findest du in der LinkedIn-App unter deinem Profil → Analysen. Leere Felder werden ignoriert; grau ist der letzte Wert.</p>
+  const last = k => { const v = [...ST].filter(x => x[k] != null).sort((a, b) => b.date.localeCompare(a.date))[0]; return v ? v[k] : ""; };
+  openDlg(`<h3>${isNew ? "Werte erfassen" : "Werte bearbeiten"}</h3><p class="mut">LinkedIn-Zahlen findest du in der LinkedIn-App unter deinem Profil → Analysen. Coachings, Stunden und Rechnungen bitte als Gesamtstand eintragen. Leere Felder werden ignoriert; grau ist der letzte Wert.</p>
     <label>Datum</label>${dateField("date", r.date, "", true)}
-    <div class="two">${METRICS.map(m => `<div><label>${m.l}</label><input type="number" step="any" inputmode="decimal" name="${m.k}" value="${r[m.k] ?? ""}" placeholder="${s0[m.k] ?? ""}"></div>`).join("")}</div>${btns(!isNew)}`,
+    ${[...new Set(METRICS.map(m => m.g))].map(g => `<h3 style="font-size:20px;margin:20px 0 0">${g}</h3><div class="two">${METRICS.filter(m => m.g === g).map(m => `<div><label>${m.l}</label><input type="number" step="any" inputmode="decimal" name="${m.k}" value="${r[m.k] ?? ""}" placeholder="${last(m.k)}"></div>`).join("")}</div>`).join("")}${btns(!isNew)}`,
   async (fd, act) => {
     if (act === "del") { await del("stats", r.id); return loadAll(); }
     const before = level(xp()).i; r.date = fd.get("date"); METRICS.forEach(m => r[m.k] = num(fd.get(m.k))); await put("stats", r); await loadAll(); levelCheck(before);
@@ -601,7 +608,7 @@ function yearData(y) {
   const st = ST.filter(s => inY(s.date)).sort((a, b) => a.date.localeCompare(b.date));
   const delta = k => { const v = st.filter(s => s[k] != null); return v.length >= 2 ? v[v.length-1][k] - v[0][k] : null; };
   const lastV = k => { const v = st.filter(s => s[k] != null); return v.length ? v[v.length-1][k] : null; };
-  return {y, ms, steps, days, refl: ms.filter(m => m.reflection).length, folDelta: delta("followers"), coachings: lastV("coachings")};
+  return {y, ms, steps, days, refl: ms.filter(m => m.reflection).length, folDelta: delta("followers"), coachings: lastV("coachings"), books: ms.filter(m => m.category === BOOK_CAT).length};
 }
 function openYear(y) {
   const years = new Set([new Date().getFullYear()]);
@@ -611,7 +618,7 @@ function openYear(y) {
   openDlg(`<div class="eyebrow">Jahresrückblick</div><div class="row" style="margin:0"><h3 style="margin:0;flex:1">Dein Jahr <em>${y}</em></h3>
     <select id="yearSel" style="width:auto">${[...years].sort().reverse().map(v => `<option ${v === y ? "selected" : ""}>${v}</option>`).join("")}</select></div>
     <div class="yr"><div><b>${D.ms.length}</b><span class="lbl">Meilensteine</span></div><div><b>${fmtN(D.steps)}</b><span class="lbl">Challenge-Schritte</span></div><div><b>${D.days}</b><span class="lbl">aktive Tage</span></div>
-      <div><b>${D.folDelta == null ? "–" : (D.folDelta >= 0 ? "+" : "") + fmtN(D.folDelta)}</b><span class="lbl">Follower</span></div><div><b>${fmtN(D.coachings)}</b><span class="lbl">Coachings gesamt</span></div><div><b>${D.refl}</b><span class="lbl">Reflexionen</span></div></div>
+      <div><b>${D.folDelta == null ? "–" : (D.folDelta >= 0 ? "+" : "") + fmtN(D.folDelta)}</b><span class="lbl">Follower</span></div><div><b>${fmtN(D.coachings)}</b><span class="lbl">Coachings gesamt</span></div><div><b>${D.books}</b><span class="lbl">Bücher gelesen</span></div></div>
     <div class="yrlist">${D.ms.length ? D.ms.map(m => `<div><span>${esc(m.icon)}</span><span>${esc(m.title)}</span><span>${parse(m.date).toLocaleDateString("de-DE", {day: "2-digit", month: "short"})}</span></div>`).join("") : `<p class="mut">In diesem Jahr noch keine erreichten Meilensteine.</p>`}</div>
     <div class="dlg-actions"><button type="button" class="btn sec" data-act="year-share" data-y="${y}">Als Bild teilen</button><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>Schließen</button></div>`, async () => {});
   $("yearSel").onchange = e => openYear(+e.target.value);
@@ -626,7 +633,7 @@ async function shareYear(y) {
   g.fillStyle = "#2b2823"; g.font = serif(92); g.fillText(PROFILE.name ? `${PROFILE.name}s Jahr` : "Mein Jahr", 90, 280);
   g.fillStyle = "#4d5c49"; g.font = "italic " + serif(92); g.fillText(String(y), 90, 380);
   const stats = [[D.ms.length, "Meilensteine"], [fmtN(D.steps), "Challenge-Schritte"], [D.days, "aktive Tage"]];
-  stats.forEach((s, i) => { const x = 90 + i * 310; g.fillStyle = "#2b2823"; g.font = serif(110); g.fillText(String(s[0]), x, 560); g.fillStyle = "#7a746c"; g.font = sans(20); g.fillText(s[1].toUpperCase(), x, 600); });
+  stats.forEach((s, i) => { const x = 90 + i * 310; g.fillStyle = "#2b2823"; g.font = sans(96, 300); g.fillText(String(s[0]), x, 560); g.fillStyle = "#7a746c"; g.font = sans(20); g.fillText(s[1].toUpperCase(), x, 600); });
   g.strokeStyle = "#e6e1d8"; g.lineWidth = 2; g.beginPath(); g.moveTo(90, 650); g.lineTo(W - 90, 650); g.stroke();
   let yy = 720; D.ms.slice(-8).forEach(m => { g.font = sans(34); g.fillStyle = "#2b2823"; g.fillText(m.icon, 90, yy); g.font = serif(40); g.fillText(m.title.length > 38 ? m.title.slice(0, 37) + "…" : m.title, 150, yy);
     g.font = sans(20); g.fillStyle = "#7a746c"; g.textAlign = "right"; g.fillText(parse(m.date).toLocaleDateString("de-DE", {day: "2-digit", month: "short"}), W - 90, yy); g.textAlign = "left"; yy += 66; });
@@ -643,7 +650,8 @@ async function shareYear(y) {
 $("csvIn").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; const txt = await f.text(); e.target.value = "";
   const lines = txt.trim().split(/\r?\n/), sep = lines[0].includes(";") ? ";" : ",", head = lines[0].split(sep).map(h => h.trim().replace(/"/g, ""));
-  const alias = {datum:"date",follower:"followers",kontakte:"connections",impressionen:"impressions",profilaufrufe:"profileViews",umsatz:"revenue",klienten:"clients"};
+  const alias = {datum:"date",follower:"followers",kontakte:"connections",impressionen:"impressions",profilaufrufe:"profileViews",umsatz:"revenue",klienten:"clients",
+    coachings:"coachings",rechnungen:"invoices","coaching-stunden":"coachingHours",coachingstunden:"coachingHours",stunden:"coachingHours"};
   const keys = head.map(h => { const l = h.toLowerCase(); return alias[l] || METRICS.find(m => m.k.toLowerCase() === l)?.k || (l === "date" ? "date" : null); });
   if (!keys.includes("date")) { alert("CSV braucht eine Spalte 'date' oder 'Datum'."); return; }
   let n = 0;
@@ -681,9 +689,13 @@ async function importBackupFile(f) {
 $("jsonIn").onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = "";
   try { if (await importBackupFile(f)) toast("Wiederhergestellt ✅"); } catch (err) { alert("Import fehlgeschlagen: " + err.message); } };
 
-/* ---------- Geschenk & Einrichtung ---------- */
+/* ---------- Geschenk, Vorschau (Testmodus) & Einrichtung ---------- */
+const FIRST = "cj-firstrun"; // "tour" = Vorschau läuft, "custom" = Einrichtung, "done" = fertig
+const firstRun = () => { try { return localStorage.getItem(FIRST) || ""; } catch (e) { return "done"; } };
+const setFirstRun = v => { try { localStorage.setItem(FIRST, v); } catch (e) {} };
 function showGift(replay) {
   const g = $("gift"); g.classList.remove("hidden");
+  const toTour = !replay && !firstRun();
   g.innerHTML = `<div class="lbl" style="color:#be997e;margin-bottom:60px">Für ${esc(GIFT.to)}</div>
     <div class="box" id="giftBox"><div class="lid"><div class="bow"></div></div><div class="b"></div></div><div class="hint">Zum Auspacken tippen</div>`;
   $("giftBox").onclick = () => {
@@ -692,17 +704,29 @@ function showGift(replay) {
     setTimeout(() => {
       g.innerHTML = `<div class="letter"><div class="eyebrow" style="justify-content:center">Ein Geschenk für dich</div>
         <h2>${esc(GIFT.title)} <em>🎄</em></h2>${GIFT.text.map(p => `<p>${esc(p)}</p>`).join("")}<div class="sig">${esc(GIFT.from)}</div>
-        <div class="row" style="justify-content:center;margin-top:24px"><button class="btn" id="giftGo">${replay ? "Schließen" : "Meine Reise beginnen →"}</button></div></div>`;
-      $("giftGo").onclick = async () => { g.classList.add("hidden"); if (!replay) { await setMeta("giftOpened", true); onboarding(0); } };
+        <div class="row" style="justify-content:center;margin-top:24px"><button class="btn" id="giftGo">${replay ? "Schließen" : toTour ? "Erst mal umschauen →" : "Meine Reise beginnen →"}</button></div></div>`;
+      $("giftGo").onclick = async () => { g.classList.add("hidden"); if (replay) return; await setMeta("giftOpened", true);
+        if (toTour) { setFirstRun("tour"); location.href = "./?demo=1"; } else onboarding(0); };
     }, 1100);
   };
+}
+function tourWelcome() {
+  openDlg(`<div class="eyebrow">Deine Vorschau</div><h3>Schau dich erst mal <em>um</em></h3>
+    <p>So kann deine Coaching-Reise nach einiger Zeit aussehen – hier mit Beispieldaten.</p>
+    <div class="list">
+      <div class="li"><span>🌱 <b>Fortschritt</b> – Tage, Level, Bereiche, Auszeichnungen</span></div>
+      <div class="li"><span>🏁 <b>Meilensteine</b> – abhaken, reflektieren, Bücher, Tagebuch</span></div>
+      <div class="li"><span>🔥 <b>Challenges</b> – Routinen pro Woche und Monat</span></div>
+      <div class="li"><span>📈 <b>Stats</b> – LinkedIn, Coachings, Stunden, Rechnungen</span></div></div>
+    <p class="mut">Probier ruhig alles aus – nichts davon landet in deinen echten Daten. Wenn du bereit bist, tippe oben auf <b>„Meine Reise starten“</b>.</p>
+    ${closeBar("Los geht’s")}`, async () => {});
 }
 function onboarding(step) {
   const o = $("onb"); o.classList.remove("hidden");
   const dots = `<div class="steps">${[0, 1, 2, 3].map(i => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
   const nav = (nextLabel) => `<div class="row" style="margin-top:26px"><button class="btn link" id="obSkip">Überspringen</button><span style="flex:1"></span><button class="btn" id="obNext">${nextLabel}</button></div>`;
   if (step === 0) {
-    o.innerHTML = `<div class="wrap">${dots}<div class="eyebrow">Schritt 1 von 4</div><h2>Erzähl mir <em>kurz</em> von dir</h2>
+    o.innerHTML = `<div class="wrap">${dots}<div class="eyebrow">Schritt 1 von 4</div><h2>Jetzt wird es <em>deine</em> Reise</h2>
       <p class="mut">Damit die App dich persönlich begrüßt und deine Tage zählen kann.</p>
       <label>Dein Vorname</label><input id="obName" value="${esc(PROFILE.name || GIFT.to)}">
       <label>Wann hast du dich selbständig gemacht?</label>${dateField("", PROFILE.start || (typeof PROFILE_DEFAULTS !== "undefined" ? PROFILE_DEFAULTS.start : ""), "obStart")}${nav("Weiter →")}</div>`;
@@ -711,7 +735,7 @@ function onboarding(step) {
   if (step === 1) {
     const open = MS.filter(m => m.status !== "erreicht");
     o.innerHTML = `<div class="wrap">${dots}<div class="eyebrow">Schritt 2 von 4</div><h2>Was hast du <em>schon</em> geschafft?</h2>
-      <p class="mut">Hak ab, was du bereits erreicht hast – mit Datum, wenn du es weißt. Alles lässt sich später ändern.</p>
+      <p class="mut">Hak ab, was du bereits erreicht oder gelesen hast – mit Datum, wenn du es weißt. Alles lässt sich später ändern.</p>
       ${CATEGORIES.filter(c => open.some(m => m.category === c)).map(c => `<h3 class="cathead">${c}</h3>${open.filter(m => m.category === c).sort((a, b) => a.order - b.order).map(m => `<div class="chk"><input type="checkbox" data-id="${m.id}"><span>${esc(m.icon)} ${esc(m.title)}</span><input type="date" data-d="${m.id}"></div>`).join("")}`).join("")}
       ${nav("Übernehmen →")}</div>`;
     o.querySelectorAll("input[data-d]").forEach(i => i.onchange = () => { if (i.value) o.querySelector(`input[data-id="${i.dataset.d}"]`).checked = true; });
@@ -738,7 +762,7 @@ function onboarding(step) {
   const sk = $("obSkip"); if (sk) sk.onclick = () => onboarding(step + 1);
   o.scrollTop = 0;
 }
-async function finishOnb() { await setMeta("onboarded", true); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); }
+async function finishOnb() { await setMeta("onboarded", true); setFirstRun("done"); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); }
 
 /* ---------- Theme ---------- */
 const THEME_KEYS = {p: "cP", p2: "cP2", bg: "cBg", card: "cCard"};
@@ -753,12 +777,14 @@ async function resetTheme() { await setMeta("theme", null); applyTheme(null); }
 async function seedDemo() {
   if (await getMeta("demoSeeded", false)) return;
   const t = today(); await setMeta("name", PROFILE_DEFAULTS.name || "Maria"); await setMeta("start", PROFILE_DEFAULTS.start || addDays(t, -430));
-  const ms = await all("milestones"); const pick = ["ms-anmeldung","ms-steuernummer","ms-geschaeftskonto","ms-ausbildung","ms-preise","ms-erstes-coaching","ms-linkedin-profil","ms-fotos","ms-website","ms-erster-post","ms-erstgespraech","ms-erstes-bezahltes","ms-erste-rechnung","ms-erste-zahlung","ms-erste-fortbildung","ms-erster-blog","ms-testimonial","ms-100-follower","ms-10-coachings","ms-steuererklaerung","ms-immatrikulation","ms-modul-m1","ms-modul-m2","ms-modul-m3"];
+  await setMeta("giftOpened", true); await setMeta("onboarded", true);
+  const ms = await all("milestones"); const pick = ["ms-anmeldung","ms-steuernummer","ms-geschaeftskonto","ms-ausbildung","ms-preise","ms-erstes-coaching","ms-linkedin-profil","ms-fotos","ms-website","ms-erster-post","ms-erstgespraech","ms-erstes-bezahltes","ms-erste-rechnung","ms-erste-zahlung","ms-erste-fortbildung","ms-erster-blog","ms-testimonial","ms-100-follower","ms-10-coachings","ms-steuererklaerung","ms-immatrikulation","ms-modul-m1","ms-modul-m2","ms-modul-m3","bk-trauma-in-dir","bk-kind-in-dir","bk-schlippe-schweitzer","bk-gfk"];
   const refl = ["Ich war so aufgeregt – und dann war es einfach ein gutes Gespräch.", "Endlich fühlt es sich offiziell an.", "Mut gehört dazu. Ich bin stolz auf mich."];
-  pick.forEach((id, i) => { const m = ms.find(x => x.id === id); if (!m) return; m.status = "erreicht"; m.date = addDays(t, -420 + i * 17);
+  pick.forEach((id, i) => { const m = ms.find(x => x.id === id); if (!m) return; m.status = "erreicht"; m.date = addDays(t, -420 + i * 15);
     if (i % 4 === 0) { m.reflection = refl[i % 3]; m.mood = MOODS[i % MOODS.length][0]; } put("milestones", m); });
   const nx = ms.find(x => x.id === "ms-500-follower"); if (nx) { nx.targetDate = addDays(t, 5); put("milestones", nx); }
-  for (let i = 0; i < 14; i++) await put("stats", {id: uid(), date: addDays(t, -13 * 14 + i * 14), followers: 80 + i * 22 + (i % 3) * 5, connections: 300 + i * 15, impressions: 800 + i * 260, profileViews: 40 + i * 6, coachings: 2 + i * 2, clients: 1 + Math.floor(i / 2), revenue: null});
+  for (let i = 0; i < 14; i++) await put("stats", {id: uid(), date: addDays(t, -13 * 14 + i * 14), followers: 80 + i * 22 + (i % 3) * 5, connections: 300 + i * 15, impressions: 800 + i * 260, profileViews: 40 + i * 6,
+    coachings: 2 + i * 2, coachingHours: 3 + i * 3, clients: 1 + Math.floor(i / 2), invoices: 1 + Math.floor(i * 1.5), revenue: i < 10 ? null : 3200 + (i - 10) * 650});
   for (const c of await all("challenges")) { const n = normalizeCh(c);
     for (let w = 0; w < 10; w++) { const k = n.type === "monthly" ? 3 : 1; if (Math.random() < .8) for (let j = 0; j < (n.type === "goal" ? 1 : n.target); j++) n.history.push({d: addDays(t, -w * 7 * k - j), n: 1}); }
     if (n.type === "goal") n.current = Math.min(n.target, n.history.length);
@@ -787,7 +813,7 @@ const ACTIONS = {
   "reset-all": async () => { if (!confirm("ALLE Daten löschen? Das kann nicht rückgängig gemacht werden.") || !confirm("Wirklich sicher? Am besten vorher ein Backup machen.")) return;
     for (const s of STORES) await clear(s); await syncPresets(); await applyProfileDefaults(); applyTheme(null); await loadAll(); showGift(); },
   "demo-open": () => { location.href = "./?demo=1"; },
-  "demo-exit": () => { location.href = "./"; },
+  "demo-exit": () => { if (firstRun() === "tour") setFirstRun("custom"); location.href = "./"; },
   "demo-reset": () => { if (!confirm("Testdaten zurücksetzen?")) return; db.close(); const r = indexedDB.deleteDatabase(DB_NAME); r.onsuccess = r.onerror = r.onblocked = () => location.reload(); },
   "dismiss": async () => { await setMeta("remindDismissed", today()); renderReminders(); },
   "year": () => openYear(), "year-share": el => shareYear(+el.dataset.y),
@@ -825,7 +851,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && db
 
 /* ---------- Start ---------- */
 (async () => {
-  if (DEMO) { document.body.classList.add("demo"); $("demoActions").classList.remove("hidden"); }
+  const tour = DEMO && firstRun() === "tour";
+  if (DEMO) { document.body.classList.add("demo"); $("demoActions").classList.remove("hidden");
+    if (tour) { document.querySelector('[data-act="demo-exit"]').textContent = "Meine Reise starten →"; document.querySelector('[data-act="demo-reset"]').classList.add("hidden"); $("demoLabel").textContent = "Vorschau"; } }
   db = await openDB();
   await migrateStored();
   const added = await syncPresets();
@@ -834,6 +862,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && db
   if (DEMO) await seedDemo();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   applyTheme(await getMeta("theme", null)); await loadAll();
+  if (DEMO) { if (tour && !(await getMeta("tourShown", false))) { await setMeta("tourShown", true); tourWelcome(); } return; }
   if (added > 0 && await getMeta("onboarded", false)) setTimeout(() => toast(`✨ ${added} neue ${plural(added, "Vorschlag", "Vorschläge")} für Meilensteine & Challenges`, 5000), 800);
   if (!(await getMeta("giftOpened", false))) showGift();
   else if (!(await getMeta("onboarded", false))) onboarding(0);

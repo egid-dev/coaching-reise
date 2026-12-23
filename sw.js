@@ -1,6 +1,6 @@
 // Network-first: neue Commits sind beim nächsten Öffnen sichtbar, offline wird der Cache genutzt.
 // Bei jedem Update trotzdem die Versionsnummer erhöhen. Daten (IndexedDB) bleiben unberührt.
-const CACHE = "coaching-journey-v2.2.1";
+const CACHE = "coaching-journey-v2.3.0";
 const ASSETS = ["./", "./index.html", "./styles.css", "./data.js", "./app.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
   "./fonts/cormorant-latin.woff2", "./fonts/cormorant-latin-ext.woff2"];
@@ -14,8 +14,8 @@ self.addEventListener("message", e => { if (e.data === "skipWaiting") self.skipW
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
-  const key = req.mode === "navigate" ? "./index.html" : url.pathname.includes("/fonts/") ? req : url.origin + url.pathname;
   if (url.pathname.includes("/fonts/")) { e.respondWith(caches.match(req).then(r => r || fetch(req))); return; }
+  const key = req.mode === "navigate" ? "./index.html" : url.origin + url.pathname;
   e.respondWith((async () => {
     try {
       const net = fetch(req.mode === "navigate" ? url.origin + url.pathname : req.url, {cache: "no-cache", credentials: "same-origin"});

@@ -4,6 +4,8 @@
    Neue Einträge einfach mit neuer id ergänzen – sie erscheinen
    beim nächsten Update automatisch bei Maria, ohne ihre Daten
    zu verändern. Gelöschte Einträge kommen nicht zurück.
+   xp = Punkte statt Standard (Meilenstein 100, Buch 50)
+   from = frühere Titel – werden automatisch auf den neuen Titel umbenannt
    ========================================================= */
 
 const GIFT = {
@@ -19,7 +21,7 @@ const GIFT = {
 /* Vorbelegung unter Daten → Persönlich (wird einmalig übernommen) */
 const PROFILE_DEFAULTS = { name: "Maria", start: "2023-10-01" };
 
-const CATEGORIES = ["Business", "Coaching", "Sichtbarkeit", "Studium", "Weiterbildung", "Netzwerk", "Persönlich"];
+const CATEGORIES = ["Business", "Coaching", "Sichtbarkeit", "Studium", "Weiterbildung", "Gelesene Bücher", "Netzwerk", "Persönlich"];
 
 /* legacy = Titel aus App-Version 1.x (damit bestehende Einträge erkannt werden) */
 const MILESTONE_PRESETS = [
@@ -49,7 +51,7 @@ const MILESTONE_PRESETS = [
   { id: "ms-workshop",         icon: "👥", category: "Coaching", title: "Erster Workshop / Gruppenformat" },
   { id: "ms-retreat-angebot",  icon: "🏞️", category: "Coaching", title: "Retreat-Angebot ausgearbeitet", xp: 200 },
   { id: "ms-retreat-location", icon: "🏡", category: "Coaching", title: "Location für das erste Retreat gefunden" },
-  { id: "ms-erstes-retreat", icon: "🌄", category: "Coaching", title: "Erstes Retreat durchgeführt", xp: 300 },
+  { id: "ms-erstes-retreat",   icon: "🌄", category: "Coaching", title: "Erstes Retreat durchgeführt", xp: 300 },
   { id: "ms-10-coachings",     icon: "🔟", category: "Coaching", title: "10 Coachings", legacy: "10 Coachings" },
   { id: "ms-50-coachings",     icon: "🌟", category: "Coaching", title: "50 Coachings" },
   { id: "ms-100-coachings",    icon: "💯", category: "Coaching", title: "100 Coachings" },
@@ -67,58 +69,69 @@ const MILESTONE_PRESETS = [
   { id: "ms-500-follower",    icon: "📣", category: "Sichtbarkeit", title: "500 LinkedIn-Follower" },
   { id: "ms-vortrag",         icon: "🎙️", category: "Sichtbarkeit", title: "Erster Vortrag oder Podcast-Auftritt" },
   // Studium (FernUni Hagen, B.Sc. Psychologie). Anwendung: 3 von 4 AF-Modulen – das nicht gewählte einfach löschen.
-  // xp = Punkte statt 100; from = frühere Titel, die automatisch umbenannt werden
   { id: "ms-immatrikulation", icon: "🎒", category: "Studium", title: "Immatrikulation Psychologie-Studium" },
-  { id: "ms-modul-m1", icon: "📘", category: "Studium", title: "Modul 1 · Einführung in die Psychologie & wiss. Arbeiten", from: ["Modul M1 bestanden"] },
-  { id: "ms-modul-m2", icon: "📘", category: "Studium", title: "Modul 2 · Statistik", from: ["Modul M2 bestanden"] },
-  { id: "ms-modul-m3", icon: "📘", category: "Studium", title: "Modul 3a · Allgemeine Psychologie I (Kognition)", from: ["Modul M3 bestanden"] },
-  { id: "ms-modul-m4", icon: "📘", category: "Studium", title: "Modul 3b · Biologische Psychologie & Allgemeine Psychologie II", from: ["Modul M4 bestanden"] },
-  { id: "ms-modul-m5", icon: "📘", category: "Studium", title: "Modul 4 · Sozialpsychologie", from: ["Modul M5 bestanden"] },
-  { id: "ms-modul-m6", icon: "📘", category: "Studium", title: "Modul 5 · Entwicklungspsychologie", from: ["Modul M6 bestanden"] },
-  { id: "ms-modul-m7", icon: "📘", category: "Studium", title: "Modul 6a · Test- und Fragebogenkonstruktion", from: ["Modul M7 bestanden"] },
-  { id: "ms-modul-m8", icon: "📘", category: "Studium", title: "Modul 6b · Empirisch-Experimentelles Praktikum", from: ["Modul M8 bestanden"] },
-  { id: "ms-modul-m9", icon: "📘", category: "Studium", title: "Modul 7 · Differentielle & Persönlichkeitspsychologie, Diagnostik", from: ["Modul M9 bestanden"] },
+  { id: "ms-modul-m1",  icon: "📘", category: "Studium", title: "Modul 1 · Einführung in die Psychologie & wiss. Arbeiten", from: ["Modul M1 bestanden"] },
+  { id: "ms-modul-m2",  icon: "📘", category: "Studium", title: "Modul 2 · Statistik", from: ["Modul M2 bestanden"] },
+  { id: "ms-modul-m3",  icon: "📘", category: "Studium", title: "Modul 3a · Allgemeine Psychologie I (Kognition)", from: ["Modul M3 bestanden"] },
+  { id: "ms-modul-m4",  icon: "📘", category: "Studium", title: "Modul 3b · Biologische Psychologie & Allgemeine Psychologie II", from: ["Modul M4 bestanden"] },
+  { id: "ms-modul-m5",  icon: "📘", category: "Studium", title: "Modul 4 · Sozialpsychologie", from: ["Modul M5 bestanden"] },
+  { id: "ms-modul-m6",  icon: "📘", category: "Studium", title: "Modul 5 · Entwicklungspsychologie", from: ["Modul M6 bestanden"] },
+  { id: "ms-modul-m7",  icon: "📘", category: "Studium", title: "Modul 6a · Test- und Fragebogenkonstruktion", from: ["Modul M7 bestanden"] },
+  { id: "ms-modul-m8",  icon: "📘", category: "Studium", title: "Modul 6b · Empirisch-Experimentelles Praktikum", from: ["Modul M8 bestanden"] },
+  { id: "ms-modul-m9",  icon: "📘", category: "Studium", title: "Modul 7 · Differentielle & Persönlichkeitspsychologie, Diagnostik", from: ["Modul M9 bestanden"] },
   { id: "ms-modul-m10", icon: "📘", category: "Studium", title: "Modul AFA · Arbeits- und Organisationspsychologie", from: ["Modul M10 bestanden"] },
   { id: "ms-modul-m11", icon: "📘", category: "Studium", title: "Modul AFB · Bildungspsychologie", from: ["Modul M11 bestanden"] },
   { id: "ms-modul-m12", icon: "📘", category: "Studium", title: "Modul AFC · Community Psychology", from: ["Modul M12 bestanden"] },
   { id: "ms-modul-afg", icon: "📘", category: "Studium", title: "Modul AFG · Gesundheitspsychologie" },
   { id: "ms-vp-stunden", icon: "🧪", category: "Studium", title: "Versuchspersonenstunden vollständig" },
-  { id: "ms-praesenz", icon: "🏫", category: "Studium", title: "Präsenzveranstaltung besucht" },
-  { id: "ms-130-ects", icon: "🔑", category: "Studium", title: "130 ECTS – Zulassung zur Bachelorarbeit", xp: 200 },
-  { id: "ms-kurs-ba", icon: "📝", category: "Studium", title: "Kurs BA · Begleitkurs Bachelorarbeit" },
-  { id: "ms-ba-thema", icon: "💡", category: "Studium", title: "Thema der Bachelorarbeit steht" },
-  { id: "ms-ba-abgabe", icon: "📬", category: "Studium", title: "Bachelorarbeit abgegeben", xp: 300 },
-  { id: "ms-studium", icon: "🎓", category: "Studium", title: "Bachelorabschluss Psychologie", xp: 500, from: ["Psychologie-Studium abgeschlossen"] },
+  { id: "ms-praesenz",   icon: "🏫", category: "Studium", title: "Präsenzveranstaltung besucht" },
+  { id: "ms-130-ects",   icon: "🔑", category: "Studium", title: "130 ECTS – Zulassung zur Bachelorarbeit", xp: 200 },
+  { id: "ms-kurs-ba",    icon: "📝", category: "Studium", title: "Kurs BA · Begleitkurs Bachelorarbeit" },
+  { id: "ms-ba-thema",   icon: "💡", category: "Studium", title: "Thema der Bachelorarbeit steht" },
+  { id: "ms-ba-abgabe",  icon: "📬", category: "Studium", title: "Bachelorarbeit abgegeben", xp: 300 },
+  { id: "ms-studium",    icon: "🎓", category: "Studium", title: "Bachelorabschluss Psychologie", xp: 500, from: ["Psychologie-Studium abgeschlossen"] },
   // Weiterbildung
   { id: "ms-ausbildung",      icon: "🎓", category: "Weiterbildung", title: "Zertifizierte Ausbildung Systemisches Coaching" },
   { id: "ms-erste-fortbildung", icon: "📚", category: "Weiterbildung", title: "Erste Fortbildung", legacy: "Erste Fortbildung" },
   { id: "ms-traumasensibel",  icon: "🌿", category: "Weiterbildung", title: "Weiterbildung Neurosystemische Integration & traumasensibles Coaching" },
   { id: "ms-supervision",     icon: "🪞", category: "Weiterbildung", title: "Erste Supervision" },
   { id: "ms-intervision",     icon: "🔄", category: "Weiterbildung", title: "Intervisionsgruppe gefunden" },
-  { id: "ms-fachtagung", icon: "🎤", category: "Weiterbildung", title: "Erste Fachtagung / Kongress besucht" },
+  { id: "ms-fachtagung",      icon: "🎤", category: "Weiterbildung", title: "Erste Fachtagung / Kongress besucht" },
   { id: "ms-zusatzzertifikat", icon: "📜", category: "Weiterbildung", title: "Zusätzliche Zertifizierung (z. B. Team- oder Business-Coaching)", xp: 200 },
-  { id: "ms-eigene-methode", icon: "🧩", category: "Weiterbildung", title: "Eigene Coaching-Methode / eigenes Tool entwickelt" },
-
+  { id: "ms-eigene-methode",  icon: "🧩", category: "Weiterbildung", title: "Eigene Coaching-Methode / eigenes Tool entwickelt" },
+  // Gelesene Bücher (Status „erreicht“ = gelesen, sonst Leseliste). Notiz = Autor:in
+  { id: "bk-trauma-in-dir",       icon: "📖", category: "Gelesene Bücher", title: "Das Trauma in dir", note: "Verena König" },
+  { id: "bk-kind-in-dir",         icon: "📖", category: "Gelesene Bücher", title: "Das Kind in dir muss Heimat finden", note: "Stefanie Stahl" },
+  { id: "bk-verkoerperter-schrecken", icon: "📖", category: "Gelesene Bücher", title: "Verkörperter Schrecken", note: "Bessel van der Kolk" },
+  { id: "bk-mythos-normal",       icon: "📖", category: "Gelesene Bücher", title: "Vom Mythos des Normalen", note: "Gabor Maté" },
+  { id: "bk-sprache-ohne-worte",  icon: "📖", category: "Gelesene Bücher", title: "Sprache ohne Worte", note: "Peter A. Levine" },
+  { id: "bk-entwicklungstrauma",  icon: "📖", category: "Gelesene Bücher", title: "Entwicklungstrauma heilen", note: "Laurence Heller & Aline LaPierre" },
+  { id: "bk-schlippe-schweitzer", icon: "📖", category: "Gelesene Bücher", title: "Lehrbuch der systemischen Therapie und Beratung", note: "Arist von Schlippe & Jochen Schweitzer" },
+  { id: "bk-systemtheorie",       icon: "📖", category: "Gelesene Bücher", title: "Einführung in Systemtheorie und Konstruktivismus", note: "Fritz B. Simon" },
+  { id: "bk-liebesaffaeren",      icon: "📖", category: "Gelesene Bücher", title: "Liebesaffären zwischen Problem und Lösung", note: "Gunther Schmidt" },
+  { id: "bk-miteinander-reden",   icon: "📖", category: "Gelesene Bücher", title: "Miteinander reden", note: "Friedemann Schulz von Thun" },
+  { id: "bk-gfk",                 icon: "📖", category: "Gelesene Bücher", title: "Gewaltfreie Kommunikation", note: "Marshall B. Rosenberg" },
+  { id: "bk-frankl",              icon: "📖", category: "Gelesene Bücher", title: "… trotzdem Ja zum Leben sagen", note: "Viktor E. Frankl" },
   // Netzwerk
   { id: "ms-netzwerk-event",  icon: "🥂", category: "Netzwerk", title: "Erstes Netzwerk-Event besucht" },
   { id: "ms-kooperation",     icon: "🔗", category: "Netzwerk", title: "Erste Kooperation" },
   { id: "ms-mentorin",        icon: "🧭", category: "Netzwerk", title: "Mentor:in gefunden" },
-  { id: "ms-verband", icon: "🏛️", category: "Netzwerk", title: "Mitglied in einem Coaching-Fachverband" },
-  { id: "ms-peer-gruppe", icon: "🫂", category: "Netzwerk", title: "Feste Gruppe mit Coaching-Kolleg:innen" },
-  { id: "ms-gastbeitrag", icon: "🎙️", category: "Netzwerk", title: "Gastbeitrag oder Interview bei jemand anderem" },
+  { id: "ms-verband",         icon: "🏛️", category: "Netzwerk", title: "Mitglied in einem Coaching-Fachverband" },
+  { id: "ms-peer-gruppe",     icon: "🫂", category: "Netzwerk", title: "Feste Gruppe mit Coaching-Kolleg:innen" },
+  { id: "ms-gastbeitrag",     icon: "🎙️", category: "Netzwerk", title: "Gastbeitrag oder Interview bei jemand anderem" },
   { id: "ms-empfehlung-kollegin", icon: "🤝", category: "Netzwerk", title: "Erste Klient:in über Kolleg:innen-Empfehlung" },
-  { id: "ms-eigenes-event", icon: "🍽️", category: "Netzwerk", title: "Eigenes Netzwerk-Treffen organisiert" },
+  { id: "ms-eigenes-event",   icon: "🍽️", category: "Netzwerk", title: "Eigenes Netzwerk-Treffen organisiert" },
   // Persönlich
   { id: "ms-arbeitsplatz",    icon: "🪴", category: "Persönlich", title: "Eigenen Arbeitsplatz eingerichtet" },
   { id: "ms-urlaub",          icon: "🏖️", category: "Persönlich", title: "Erster Urlaub als Selbständige" },
   { id: "ms-ein-jahr",        icon: "🎂", category: "Persönlich", title: "1 Jahr selbständig" },
   { id: "ms-jahresrueckblick",icon: "📖", category: "Persönlich", title: "Ersten Jahresrückblick geschrieben" },
-  { id: "ms-zwei-jahre", icon: "🎂", category: "Persönlich", title: "2 Jahre selbständig" },
-  { id: "ms-drei-jahre", icon: "🎂", category: "Persönlich", title: "3 Jahre selbständig" },
-  { id: "ms-fuenf-jahre", icon: "🏅", category: "Persönlich", title: "5 Jahre selbständig", xp: 300 },
-  { id: "ms-freie-tage", icon: "🌿", category: "Persönlich", title: "Feste freie Tage etabliert" },
-  { id: "ms-auszeit", icon: "🧘", category: "Persönlich", title: "Eine Woche komplett offline" },
-  { id: "ms-eigenes-coaching", icon: "🪞", category: "Persönlich", title: "Eigene Supervision / eigenes Coaching für mich" },
+  { id: "ms-zwei-jahre",      icon: "🎂", category: "Persönlich", title: "2 Jahre selbständig" },
+  { id: "ms-drei-jahre",      icon: "🎂", category: "Persönlich", title: "3 Jahre selbständig" },
+  { id: "ms-fuenf-jahre",     icon: "🏅", category: "Persönlich", title: "5 Jahre selbständig", xp: 300 },
+  { id: "ms-freie-tage",      icon: "🌿", category: "Persönlich", title: "Feste freie Tage etabliert" },
+  { id: "ms-auszeit",         icon: "🧘", category: "Persönlich", title: "Eine Woche komplett offline" },
+  { id: "ms-eigenes-coaching",icon: "🪞", category: "Persönlich", title: "Eigene Supervision / eigenes Coaching für mich" },
   { id: "ms-lieblingsklientin", icon: "💖", category: "Persönlich", title: "Ein Dankeschön, das ich nie vergesse" }
 ];
 
