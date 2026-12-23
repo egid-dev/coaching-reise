@@ -16,7 +16,10 @@ const GIFT = {
   from: "Dein dich über alles liebender Ehemann 😘"
 };
 
-const CATEGORIES = ["Business", "Coaching", "Sichtbarkeit", "Weiterbildung", "Netzwerk", "Persönlich"];
+/* Vorbelegung unter Daten → Persönlich (wird einmalig übernommen) */
+const PROFILE_DEFAULTS = { name: "Maria", start: "2023-10-01" };
+
+const CATEGORIES = ["Business", "Coaching", "Sichtbarkeit", "Studium", "Weiterbildung", "Netzwerk", "Persönlich"];
 
 /* legacy = Titel aus App-Version 1.x (damit bestehende Einträge erkannt werden) */
 const MILESTONE_PRESETS = [
@@ -44,6 +47,7 @@ const MILESTONE_PRESETS = [
   { id: "ms-testimonial",      icon: "⭐", category: "Coaching", title: "Erstes Testimonial", legacy: "Erstes Testimonial" },
   { id: "ms-empfehlung",       icon: "💬", category: "Coaching", title: "Erste Weiterempfehlung" },
   { id: "ms-workshop",         icon: "👥", category: "Coaching", title: "Erster Workshop / Gruppenformat" },
+  { id: "ms-retreat-angebot",  icon: "🏞️", category: "Coaching", title: "Retreat-Angebot ausgearbeitet", xp: 200 },
   { id: "ms-10-coachings",     icon: "🔟", category: "Coaching", title: "10 Coachings", legacy: "10 Coachings" },
   { id: "ms-50-coachings",     icon: "🌟", category: "Coaching", title: "50 Coachings" },
   { id: "ms-100-coachings",    icon: "💯", category: "Coaching", title: "100 Coachings" },
@@ -60,13 +64,28 @@ const MILESTONE_PRESETS = [
   { id: "ms-1000-impressionen", icon: "🚀", category: "Sichtbarkeit", title: "Post mit über 1.000 Impressionen" },
   { id: "ms-500-follower",    icon: "📣", category: "Sichtbarkeit", title: "500 LinkedIn-Follower" },
   { id: "ms-vortrag",         icon: "🎙️", category: "Sichtbarkeit", title: "Erster Vortrag oder Podcast-Auftritt" },
+  // Studium (Psychologie). xp = Punkte statt Standard 100; from = frühere Titel, die automatisch aktualisiert werden
+  { id: "ms-immatrikulation", icon: "🎒", category: "Studium", title: "Immatrikulation Psychologie-Studium" },
+  { id: "ms-modul-m1",      icon: "📘", category: "Studium", title: "Modul M1 bestanden" },
+  { id: "ms-modul-m2",      icon: "📘", category: "Studium", title: "Modul M2 bestanden" },
+  { id: "ms-modul-m3",      icon: "📘", category: "Studium", title: "Modul M3 bestanden" },
+  { id: "ms-modul-m4",      icon: "📘", category: "Studium", title: "Modul M4 bestanden" },
+  { id: "ms-modul-m5",      icon: "📘", category: "Studium", title: "Modul M5 bestanden" },
+  { id: "ms-modul-m6",      icon: "📘", category: "Studium", title: "Modul M6 bestanden" },
+  { id: "ms-modul-m7",      icon: "📘", category: "Studium", title: "Modul M7 bestanden" },
+  { id: "ms-modul-m8",      icon: "📘", category: "Studium", title: "Modul M8 bestanden" },
+  { id: "ms-modul-m9",      icon: "📘", category: "Studium", title: "Modul M9 bestanden" },
+  { id: "ms-modul-m10",     icon: "📘", category: "Studium", title: "Modul M10 bestanden" },
+  { id: "ms-modul-m11",     icon: "📘", category: "Studium", title: "Modul M11 bestanden" },
+  { id: "ms-modul-m12",     icon: "📘", category: "Studium", title: "Modul M12 bestanden" },
+  { id: "ms-studium",         icon: "🎓", category: "Studium", title: "Bachelorabschluss Psychologie", xp: 500, from: ["Psychologie-Studium abgeschlossen"] },
   // Weiterbildung
   { id: "ms-ausbildung",      icon: "🎓", category: "Weiterbildung", title: "Zertifizierte Ausbildung Systemisches Coaching" },
   { id: "ms-erste-fortbildung", icon: "📚", category: "Weiterbildung", title: "Erste Fortbildung", legacy: "Erste Fortbildung" },
   { id: "ms-traumasensibel",  icon: "🌿", category: "Weiterbildung", title: "Weiterbildung Neurosystemische Integration & traumasensibles Coaching" },
   { id: "ms-supervision",     icon: "🪞", category: "Weiterbildung", title: "Erste Supervision" },
   { id: "ms-intervision",     icon: "🔄", category: "Weiterbildung", title: "Intervisionsgruppe gefunden" },
-  { id: "ms-studium",         icon: "🧠", category: "Weiterbildung", title: "Psychologie-Studium abgeschlossen" },
+
   // Netzwerk
   { id: "ms-netzwerk-event",  icon: "🥂", category: "Netzwerk", title: "Erstes Netzwerk-Event besucht" },
   { id: "ms-kooperation",     icon: "🔗", category: "Netzwerk", title: "Erste Kooperation" },
