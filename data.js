@@ -27,29 +27,29 @@ const GIFT = {
 const REWARD_SIGN = "Dein Egid ❤️";
 const REWARDS = [
   { level: 1,  icon: "💌", title: "Ein handgeschriebener Liebesbrief",
-    text: "Der erste Schritt ist der mutigste. Dafür bekommst du einen Brief von mir – mit allem, was ich an dir bewundere. Und deine Lieblingsschokolade dazu." },
+    text: "Der erste Schritt ist der mutigste. Dafür bekommst du einen Brief von mir mit allem, was ich an dir bewundere." },
   { level: 2,  icon: "🥐", title: "Ausschlafen & Frühstück ans Bett",
-    text: "Ein Wochenendmorgen gehört dir: Ich stehe mit den Kindern auf, du schläfst aus – und dann gibt es Frühstück ans Bett." },
+    text: "Ein Wochenendmorgen gehört dir: Ich stehe mit den Kindern auf, du schläfst aus und dann gibt es Frühstück ans Bett." },
   { level: 3,  icon: "🛁", title: "Ein freier Abend nur für dich",
-    text: "Ich bringe die Kinder ins Bett und halte dir den Rücken frei. Du entscheidest: Badewanne, Buch, Yoga oder ein Abend mit einer Freundin." },
+    text: "Ich bringe die Kinder ins Bett und halte dir den Rücken frei. Du entscheidest: Badewanne, Film, oder ein Abend mit Freundin oder anderen Mamaas." },
   { level: 4,  icon: "💆‍♀️", title: "Eine professionelle Massage",
-    text: "Du trägst so viel – für deine Klient:innen, für uns, für die Kinder. Jetzt wirst du mal getragen: Termin bei einer Massage deiner Wahl, ich mache den Rest." },
+    text: "Du leistest so viel – für deine Coachees und für uns. Jetzt bist du an der Reihe: Termin bei einer Massage deiner Wahl, ich mache den Rest." },
   { level: 5,  icon: "🍷", title: "Dinner zu zweit",
-    text: "Ein Abend nur wir beide im Restaurant deiner Wahl. Den Babysitter organisiere ich – du musst nur hübsch sein (bist du eh)." },
+    text: "Ein Abend nur wir beide im Restaurant deiner Wahl. Ich organisiere alles - du musst nur hübsch sein (bist du eh)." },
   { level: 6,  icon: "🌿", title: "Ein ganzer freier Tag für dich",
     text: "Ein voller Tag ohne Verpflichtungen. Ich mache mit den Kindern einen Ausflug – und du tust genau das, worauf du Lust hast." },
   { level: 7,  icon: "🧖‍♀️", title: "Wellness-Tag im Spa",
-    text: "Ein Tag in Therme oder Spa – allein oder mit deiner besten Freundin. Eintritt und Behandlung gehen auf mich, um die Kinder kümmere ich mich." },
+    text: "Ein Tag in Therme oder Spa – allein oder mit mir." },
   { level: 8,  icon: "🎁", title: "Ein Herzenswunsch für dein Business",
     text: "Für die Coachin in dir: ein Seminar, ein Bücherpaket oder etwas Schönes für deinen Arbeitsplatz – du wünschst es dir, ich schenke es dir." },
   { level: 9,  icon: "🏨", title: "Eine Nacht zu zweit im Hotel",
-    text: "Eine Übernachtung nur wir zwei in einem schönen Hotel. Die Kinder sind bei Oma & Opa oder bestens betreut – alles organisiert." },
+    text: "Eine Übernachtung nur wir zwei in einem schönen Hotel. Die Kinder kommen irgendwo unter." },
   { level: 10, icon: "🧘‍♀️", title: "Ein Auszeit-Wochenende für dich",
     text: "Ein ganzes Wochenende nur für dich – Retreat, Wandern, Stille. Ich halte zu Hause mit den Kindern die Stellung." },
   { level: 11, icon: "🗺️", title: "Ein langes Wochenende zu zweit",
     text: "Drei Tage wir zwei, an einem Ort deiner Wahl. Planung, Buchung und Kinderbetreuung übernehme ich." },
   { level: 12, icon: "✈️", title: "Unsere große Reise",
-    text: "Du hast den Weitblick erreicht. Dafür gibt es eine große Reise – als Familie oder nur wir zwei. Du entscheidest das Ziel, ich mache den Rest." }
+    text: "Du hast den Weitblick erreicht. Dafür gibt es eine große Reise. Du entscheidest das Ziel." }
 ];
 /* =========================================================
    JOURNAL – Impulsfragen (täglich wechselnd) & Kurzbefehl
