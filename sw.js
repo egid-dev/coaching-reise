@@ -1,6 +1,6 @@
 // Network-first: neue Commits sind beim nächsten Öffnen sichtbar, offline wird der Cache genutzt.
 // Bei jedem Update trotzdem die Versionsnummer erhöhen. Daten (IndexedDB) bleiben unberührt.
-const CACHE = "coaching-journey-v2.5.0";
+const CACHE = "coaching-journey-v2.5.1";
 const ASSETS = ["./", "./index.html", "./styles.css", "./data.js", "./app.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
   "./fonts/cormorant-latin.woff2", "./fonts/cormorant-latin-ext.woff2"];

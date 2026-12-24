@@ -6,7 +6,7 @@
    - Neue Felder: SCHEMA_VERSION erhöhen + normalizeMs/normalizeCh ergänzen.
    - Inhalte (Meilensteine/Challenges) in data.js pflegen.
    ========================================================= */
-const APP_VERSION = "2.5.0";
+const APP_VERSION = "2.5.1";
 const SCHEMA_VERSION = 3;
 const DEMO = new URLSearchParams(location.search).has("demo");
 const DB_NAME = DEMO ? "coaching-journey-demo" : "coaching-journey";
@@ -163,6 +163,7 @@ async function loadAll() {
   LOG = await getMeta("activity", []);
   PROFILE = {name: await getMeta("name", ""), start: await getMeta("start", "")};
   REDEEMED = await getMeta("rewardsRedeemed", {}) || {};
+  REWARDS_ON = !!(await getMeta("rewardsUnlocked", false)) || (await getMeta("rewardSeen", -1)) >= 0;
   JO = (await all("journal")).map(normalizeJo); VISION = await getMeta("vision", null);
   SC_NAME = await getMeta("shortcutName", "") || (typeof SHORTCUT_NAME !== "undefined" ? SHORTCUT_NAME : "Coaching-Journal");
   renderAll();
@@ -221,31 +222,45 @@ function xp() { return Math.max(0, xpEvents().reduce((a, e) => a + e[1], 0)); }
 function xpSince(days) { const from = addDays(today(), -days); return Math.max(0, xpEvents().filter(e => e[0] && e[0] > from).reduce((a, e) => a + e[1], 0)); }
 function level(x) { let i = 0; LEVELS.forEach((l, j) => { if (x >= l[0]) i = j; }); const nx = LEVELS[i+1];
   return {i, icon: LEVELS[i][1], name: LEVELS[i][2], from: LEVELS[i][0], to: nx ? nx[0] : null, next: nx}; }
-function levelCheck(before) { const L = level(xp()); if (L.i > before) setTimeout(() => { confetti(70); checkRewards(); }, 900); }
+function levelCheck(before, force) { const up = level(xp()).i > before; if (up || force) setTimeout(() => { if (up) confetti(70); checkRewards(); }, 900); }
 /* ---------- Belohnungen von Egid ---------- */
 const hasRewards = () => typeof REWARDS !== "undefined" && REWARDS.length;
 const rewardFor = i => hasRewards() ? REWARDS.find(r => r.level === i + 1) : null;
 const overlayOpen = () => !$("onb").classList.contains("hidden") || !$("gift").classList.contains("hidden");
+/* Belohnungen starten erst mit dem ersten WICHTIGEN Meilenstein nach der Einrichtung –
+   nicht schon beim Abhaken im Onboarding und nicht automatisch auf Level 1. */
+let REWARDS_ON = false, rwChecking = false;
+const isImportant = m => msPoints(m) >= TIERS[TIERS.length - 1][0];
+async function unlockRewards(m) {
+  if (REWARDS_ON || !isImportant(m) || !(await getMeta("onboarded", false))) return false;
+  await setMeta("rewardsUnlocked", true); REWARDS_ON = true; return true;
+}
 async function checkRewards() {
-  if (!hasRewards() || overlayOpen()) return;
+  if (!hasRewards() || !REWARDS_ON || overlayOpen() || rwChecking) return;
   if ($("dlg").open) { $("dlg").addEventListener("close", () => setTimeout(checkRewards, 300), {once: true}); return; }
-  const L = level(xp()), seen = await getMeta("rewardSeen", -1);
-  if (L.i <= seen) return;
-  await setMeta("rewardSeen", L.i);
-  const news = []; for (let i = seen + 1; i <= L.i; i++) { const r = rewardFor(i); if (r) news.push([i, r]); }
-  if (!news.length) { toast(`${L.icon} Neues Level erreicht: ${L.name}!`, 4500); return; }
-  const first = seen < 0 && L.i === 0;
-  openDlg(`<div class="eyebrow">${first ? "Deine erste Belohnung" : "Neues Level erreicht"}</div>
-    <h3>${L.icon} ${first ? "Für deinen <em>Mut</em>" : `Level ${L.i + 1} · <em>${L.name}</em>`}</h3>
-    ${news.length > 1 ? `<p class="mut">Du hast gleich ${news.length} Belohnungen freigeschaltet:</p>` : ""}
-    ${news.map(([i, r]) => `<div class="rw-big"><div class="rw-ic">${r.icon}</div><div class="lbl">Level ${i + 1} · ${LEVELS[i][2]}</div><h4>${esc(r.title)}</h4><p>${esc(r.text)}</p></div>`).join("")}
-    <div class="rw-sign">${esc(typeof REWARD_SIGN !== "undefined" ? REWARD_SIGN : "")}</div>
-    <p class="mut" style="text-align:center">Einlösen kannst du sie jederzeit unter „Fortschritt“ → „Deine Belohnungen“.</p>
-    ${closeBar("Danke ❤️")}`, async () => {});
-  confetti(50);
+  rwChecking = true;
+  try {
+    const L = level(xp()), seen = await getMeta("rewardSeen", -1);
+    if (L.i <= seen) return;
+    await setMeta("rewardSeen", L.i);
+    const news = []; for (let i = seen + 1; i <= L.i; i++) { const r = rewardFor(i); if (r) news.push([i, r]); }
+    if (!news.length) { toast(`${L.icon} Neues Level erreicht: ${L.name}!`, 4500); return; }
+    const first = seen < 0;
+    openDlg(`<div class="eyebrow">${first ? "Deine erste Belohnung" : "Neues Level erreicht"}</div>
+      <h3>${L.icon} ${first ? "Für deinen ersten <em>großen Schritt</em>" : `Level ${L.i + 1} · <em>${L.name}</em>`}</h3>
+      ${news.length > 1 ? `<p class="mut">Du hast gleich ${news.length} Belohnungen freigeschaltet:</p>` : ""}
+      ${news.map(([i, r]) => `<div class="rw-big"><div class="rw-ic">${r.icon}</div><div class="lbl">Level ${i + 1} · ${LEVELS[i][2]}</div><h4>${esc(r.title)}</h4><p>${esc(r.text)}</p></div>`).join("")}
+      <div class="rw-sign">${esc(typeof REWARD_SIGN !== "undefined" ? REWARD_SIGN : "")}</div>
+      <p class="mut" style="text-align:center">Einlösen kannst du sie jederzeit unter „Fortschritt“ → „Deine Belohnungen“.</p>
+      ${closeBar("Danke ❤️")}`, async () => {});
+    confetti(50);
+  } finally { rwChecking = false; }
 }
 function rewardsCard() {
   if (!hasRewards()) return "";
+  if (!REWARDS_ON) return `<div class="card rwcard" style="margin-top:12px"><div class="row" style="margin:0"><span class="lbl" style="flex:1">Deine Belohnungen ❤️</span><span class="mut"><span class="num">0</span> / <span class="num">${REWARDS.length}</span></span></div>
+    <div class="rw-row lock"><div class="rw-ic sm">🎁</div><div style="flex:1;min-width:0"><b>Deine erste Überraschung wartet</b><div class="mut">Schließe einen wichtigen Meilenstein (✦) ab – dann geht’s los.</div></div></div>
+    <button class="btn sec sm" data-act="rewards" style="margin-top:12px">Alle Belohnungen</button></div>`;
   const L = level(xp()), got = REWARDS.filter(r => r.level <= L.i + 1), open = got.filter(r => !REDEEMED[r.level]);
   const next = REWARDS.find(r => r.level > L.i + 1), show = open[open.length - 1] || got[got.length - 1];
   return `<div class="card rwcard" style="margin-top:12px"><div class="row" style="margin:0"><span class="lbl" style="flex:1">Deine Belohnungen ❤️</span><span class="mut"><span class="num">${got.length}</span> / <span class="num">${REWARDS.length}</span>${open.length ? ` · ${open.length} offen` : ""}</span></div>
@@ -254,14 +269,14 @@ function rewardsCard() {
     <button class="btn sec sm" data-act="rewards" style="margin-top:12px">Alle Belohnungen</button></div>`;
 }
 function rewardsDlg() {
-  const L = level(xp()), nextLvl = (REWARDS.find(r => r.level > L.i + 1) || {}).level;
+  const L = level(xp()), nextLvl = REWARDS_ON ? (REWARDS.find(r => r.level > L.i + 1) || {}).level : 1;
   openDlg(`<div class="eyebrow">Von Egid für dich</div><h3>Deine <em>Belohnungen</em></h3>
-    <p class="mut">Für jedes neue Level wartet eine Überraschung – und sie werden immer größer. Markiere, was wir schon eingelöst haben.</p>
-    <div class="rwlist">${REWARDS.map(r => { const ok = r.level <= L.i + 1, peek = r.level === nextLvl, red = REDEEMED[r.level], lv = LEVELS[r.level - 1];
+    <p class="mut">Für jedes neue Level wartet eine Überraschung – und sie werden immer größer.${REWARDS_ON ? " Markiere, was wir schon eingelöst haben." : " Die erste gibt es, sobald du einen wichtigen Meilenstein (✦) abschließt."}</p>
+    <div class="rwlist">${REWARDS.map(r => { const ok = REWARDS_ON && r.level <= L.i + 1, peek = r.level === nextLvl, red = REDEEMED[r.level], lv = LEVELS[r.level - 1];
       return `<div class="rw ${ok ? "" : "lock"} ${red ? "red" : ""}"><div class="rw-ic sm">${ok || peek ? r.icon : "🎁"}</div><div style="flex:1;min-width:0">
         <div class="lbl">Level ${r.level} · ${lv[1]} ${lv[2]}</div><b>${ok || peek ? esc(r.title) : "Überraschung"}</b>
         ${ok ? `<p>${esc(r.text)}</p><button type="button" class="btn ${red ? "sec" : ""} sm" data-act="reward-redeem" data-l="${r.level}">${red ? "✓ Eingelöst am " + fmtD(red) : "Als eingelöst markieren"}</button>`
-          : `<div class="mut">${peek ? `noch <span class="num">${fmtN(lv[0] - xp())}</span> Punkte` : `ab <span class="num">${fmtN(lv[0])}</span> Punkten`}</div>`}</div></div>`; }).join("")}</div>
+          : `<div class="mut">${peek ? (REWARDS_ON ? `noch <span class="num">${fmtN(lv[0] - xp())}</span> Punkte` : "nach deinem ersten wichtigen Meilenstein ✦") : `ab <span class="num">${fmtN(lv[0])}</span> Punkten`}</div>`}</div></div>`; }).join("")}</div>
     <div class="rw-sign">${esc(typeof REWARD_SIGN !== "undefined" ? REWARD_SIGN : "")}</div>${closeBar()}`, async () => {});
 }
 
@@ -360,10 +375,10 @@ function levelInfo() {
   const L = level(xp());
   const rows = [["🏁 Meilenstein erreicht", "+" + XP.ms], ["✦ Wichtiger Meilenstein", "+200"], ["✦✦ Großer Erfolg (z. B. erstes bezahltes Coaching)", "+350"], ["✦✦✦ Durchbruch (Bachelor, eigenes Buch)", "+500"], ["📖 Buch gelesen", "+" + XP.book], ["🪞 Reflexion festgehalten", "+" + XP.refl], ["📓 Journal-Eintrag (1× pro Tag)", "+" + XP.journal], ["🕯️ Sonntagsritual", "+" + XP.ritual],
     ["➕ Challenge-Schritt", "+" + XP.step], ["🔥 Woche/Monat geschafft", "+" + XP.period], ["🏆 Ziel-Challenge geschafft", "+" + XP.goal], ["📊 Stats-Eintrag", "+" + XP.stat]];
-  openDlg(`<h3>So wächst dein <em>Garten</em></h3><p class="mut">Punkte gibt es für alles, was dich voranbringt. Wichtige Meilensteine zählen mehr. Die Abstände zwischen den Level werden größer – und für jedes neue Level gibt es eine Belohnung von Egid ❤️</p>
+  openDlg(`<h3>So wächst dein <em>Garten</em></h3><p class="mut">Punkte gibt es für alles, was dich voranbringt. Wichtige Meilensteine zählen mehr. Die Abstände zwischen den Level werden größer – und für jedes neue Level gibt es eine Belohnung von Egid ❤️${REWARDS_ON ? "" : " Die erste wartet auf deinen ersten wichtigen Meilenstein (✦)."}</p>
     <div class="list">${rows.map(r => `<div class="li"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join("")}</div>
     <h3 style="font-size:22px;margin:22px 0 8px">Alle Level</h3>
-    <div class="list">${LEVELS.map((l, i) => `<div class="li ${i === L.i ? "cur" : ""} ${i > L.i ? "lock" : ""}"><span>${l[1]}&nbsp; ${i + 1}. ${l[2]}${rewardFor(i) && i <= L.i ? ` <small>${rewardFor(i).icon}</small>` : ""}</span><b class="num">${fmtN(l[0])}</b></div>`).join("")}</div>
+    <div class="list">${LEVELS.map((l, i) => `<div class="li ${i === L.i ? "cur" : ""} ${i > L.i ? "lock" : ""}"><span>${l[1]}&nbsp; ${i + 1}. ${l[2]}${REWARDS_ON && rewardFor(i) && i <= L.i ? ` <small>${rewardFor(i).icon}</small>` : ""}</span><b class="num">${fmtN(l[0])}</b></div>`).join("")}</div>
     ${closeBar()}`, async () => {});
 }
 function periodicSummary() {
@@ -796,7 +811,7 @@ const btns = (canDel, saveLabel = "Speichern", cancelLabel = "Abbrechen") => `<d
 const closeBar = (label = "Schließen") => `<div class="dlg-actions"><span style="flex:1"></span><button class="btn" value="cancel" formnovalidate>${label}</button></div>`;
 /* Datum: deutsche Anzeige, darüber liegt unsichtbar das native iOS-Datumsfeld */
 const dateField = (name, v, id = "", req = false) => `<div class="datef"><span class="datef-v ${v ? "" : "ph"}">${v ? fmtLong(v) : "Datum wählen"}</span><input type="date" ${name ? `name="${name}"` : ""} ${id ? `id="${id}"` : ""} ${req ? "required" : ""} value="${v || ""}" aria-label="Datum"></div>`;
-function syncDate(i) { const sp = i && i.parentElement && i.parentElement.querySelector(".datef-v"); if (sp) { sp.textContent = i.value ? fmtLong(i.value) : "Datum wählen"; sp.classList.toggle("ph", !i.value); } }
+function syncDate(i) { const sp = i && i.parentElement && i.parentElement.querySelector(".datef-v"); if (sp) { sp.textContent = i.value ? (i.dataset.short ? fmtD(i.value) : fmtLong(i.value)) : (sp.dataset.ph || "Datum wählen"); sp.classList.toggle("ph", !i.value); } }
 const moodPicker = cur => `<div class="moods">${MOODS.map(([e, l]) => `<label><input type="radio" name="mood" value="${e}" ${cur === e ? "checked" : ""}><span>${e}<small>${l}</small></span></label>`).join("")}</div>`;
 const photoField = m => `<label>Foto (z. B. Zertifikat, erste Rechnung, Moment)</label><div class="photo"><img class="thumb ${m.photo ? "" : "hidden"}" data-prev src="${m.photo || ""}" alt="">
   <label class="btn tint photo-btn"><span data-ptxt>📷 ${m.photo ? "Anderes Foto wählen" : "Foto auswählen"}</span><input type="file" name="photoFile" accept="image/*" class="vh"></label>
@@ -836,12 +851,14 @@ function editMilestone(id) {
     if (m.status === "erreicht" && !m.date) m.date = today();
     await applyReflection(m, fd);
     await put("milestones", m); if (!was && m.status === "erreicht") { await logActivity(); confetti(); }
-    await loadAll(); levelCheck(before);
+    const unl = !was && m.status === "erreicht" && await unlockRewards(m);
+    await loadAll(); levelCheck(before, unl);
   });
 }
 async function achieve(id) {
   const m = MS.find(x => x.id === id), before = level(xp()).i, book = m.category === BOOK_CAT;
-  m.status = "erreicht"; m.date = m.date || today(); await put("milestones", m); await logActivity(); await loadAll(); confetti();
+  m.status = "erreicht"; m.date = m.date || today(); await put("milestones", m); await logActivity();
+  const unl = await unlockRewards(m); await loadAll(); confetti();
   const tr = tierOf(msPoints(m));
   openDlg(`<div class="eyebrow">${book ? "Gelesen" : "Geschafft"} · +${msPoints(m)} Punkte</div><h3>${esc(m.icon)} ${esc(m.title)}</h3>${tr ? `<p class="tier-note">${tr[2]} ${tr[1]} – das ist ein besonderer Schritt!</p>` : ""}
     <p class="mut">Nimm dir einen Moment. Du kannst das auch überspringen und später im Tagebuch ergänzen.</p>
@@ -850,7 +867,7 @@ async function achieve(id) {
     <label>${book ? "Was nimmst du aus dem Buch mit?" : "Was nimmst du aus diesem Schritt mit?"}</label><textarea name="reflection" placeholder="${book ? "Ein Gedanke, ein Satz, eine Idee für deine Coachings …" : "Was war schwer? Was hat dich getragen? Worauf bist du stolz?"}"></textarea>
     ${photoField(m)}${btns(false, "Festhalten", "Überspringen")}`,
   async fd => { m.date = fd.get("date") || m.date; await applyReflection(m, fd); await put("milestones", m); await loadAll(); if (m.reflection) toast(`🪞 Reflexion festgehalten (+${XP.refl} Punkte)`); });
-  $("dlg").addEventListener("close", () => levelCheck(before), {once: true});
+  $("dlg").addEventListener("close", () => levelCheck(before, unl), {once: true});
 }
 function editChallenge(id) {
   const isNew = !CH.find(x => x.id === id);
@@ -977,11 +994,12 @@ async function importBackupFile(f) {
   if (!confirm(`Backup vom ${new Date(d.exportedAt).toLocaleString("de-DE")} wiederherstellen?\nAktuelle Daten werden ersetzt.`)) return false;
   for (const s of ["milestones", "challenges", "stats"]) { await clear(s); for (const o of d[s]) await put(s, o); }
   if (Array.isArray(d.journal)) { await clear("journal"); for (const o of d.journal) await put("journal", o); }
-  const keepGift = await getMeta("giftOpened", false), keepOnb = await getMeta("onboarded", false), keepPD = await getMeta("profileDefaultsApplied", false), keepSeen = await getMeta("rewardSeen", -1);
+  const keepGift = await getMeta("giftOpened", false), keepOnb = await getMeta("onboarded", false), keepPD = await getMeta("profileDefaultsApplied", false), keepSeen = await getMeta("rewardSeen", -1), keepRw = await getMeta("rewardsUnlocked", false);
   await clear("meta"); for (const m of d.meta || []) await put("meta", m);
   await setMeta("schemaVersion", SCHEMA_VERSION); await setMeta("seeded", true);
   if (keepGift) await setMeta("giftOpened", true); if (keepOnb) await setMeta("onboarded", true); if (keepPD) await setMeta("profileDefaultsApplied", true);
   if ((await getMeta("rewardSeen", -1)) < keepSeen) await setMeta("rewardSeen", keepSeen);
+  if (keepRw) await setMeta("rewardsUnlocked", true);
   await syncPresets(); await applyPresetUpdates(); applyTheme(await getMeta("theme", null)); await loadAll(); return true;
 }
 $("jsonIn").onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = "";
@@ -1035,10 +1053,13 @@ function onboarding(step) {
   if (step === 1) {
     const open = MS.filter(m => m.status !== "erreicht");
     o.innerHTML = `<div class="wrap">${dots}<div class="eyebrow">Schritt 2 von 4</div><h2>Was hast du <em>schon</em> geschafft?</h2>
-      <p class="mut">Hak ab, was du bereits erreicht oder gelesen hast – mit Datum, wenn du es weißt. Alles lässt sich später ändern.</p>
-      ${CATEGORIES.filter(c => open.some(m => m.category === c)).map(c => `<h3 class="cathead">${c}</h3>${open.filter(m => m.category === c).sort((a, b) => a.order - b.order).map(m => `<div class="chk"><input type="checkbox" data-id="${m.id}"><span>${esc(m.icon)} ${esc(m.title)}</span><input type="date" data-d="${m.id}"></div>`).join("")}`).join("")}
+      <p class="mut">Hak ab, was du bereits erreicht oder gelesen hast. Tippe rechts auf <b>📅 Datum</b>, um einzutragen, wann es war – ohne Datum zählt heute. Alles lässt sich später ändern.</p>
+      ${CATEGORIES.filter(c => open.some(m => m.category === c)).map(c => `<h3 class="cathead">${c}</h3>${open.filter(m => m.category === c).sort((a, b) => a.order - b.order).map(m => `<div class="chk"><input type="checkbox" data-id="${m.id}"><span>${esc(m.icon)} ${esc(m.title)}</span><div class="datef ob-d"><span class="datef-v ph" data-ph="📅 Datum">📅 Datum</span><input type="date" data-d="${m.id}" data-short="1" aria-label="Datum: ${esc(m.title)}"></div></div>`).join("")}`).join("")}
       ${nav("Übernehmen →")}</div>`;
-    o.querySelectorAll("input[data-d]").forEach(i => i.onchange = () => { if (i.value) o.querySelector(`input[data-id="${i.dataset.d}"]`).checked = true; });
+    /* Abgehakt, aber ohne Datum → Datumsfeld hervorheben */
+    const mark = id => { const d = o.querySelector(`input[data-d="${id}"]`), cb = o.querySelector(`input[data-id="${id}"]`); d.closest(".ob-d").classList.toggle("need", cb.checked && !d.value); };
+    o.querySelectorAll("input[data-id]").forEach(cb => cb.onchange = () => mark(cb.dataset.id));
+    o.querySelectorAll("input[data-d]").forEach(i => i.onchange = () => { if (i.value) o.querySelector(`input[data-id="${i.dataset.d}"]`).checked = true; mark(i.dataset.d); });
     $("obNext").onclick = async () => { let n = 0;
       for (const cb of o.querySelectorAll("input[type=checkbox]:checked")) { const m = MS.find(x => x.id === cb.dataset.id); m.status = "erreicht"; m.date = o.querySelector(`input[data-d="${m.id}"]`).value || today(); await put("milestones", m); n++; }
       await loadAll(); if (n) confetti(30 + n * 3); onboarding(2); };
@@ -1062,7 +1083,7 @@ function onboarding(step) {
   const sk = $("obSkip"); if (sk) sk.onclick = () => onboarding(step + 1);
   o.scrollTop = 0;
 }
-async function finishOnb() { await setMeta("onboarded", true); setFirstRun("done"); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); setTimeout(checkRewards, 1200); }
+async function finishOnb() { await setMeta("onboarded", true); setFirstRun("done"); $("onb").classList.add("hidden"); goTab("fo"); await loadAll(); confetti(40); }
 
 /* ---------- Theme ---------- */
 const THEME_KEYS = {p: "cP", p2: "cP2", bg: "cBg", card: "cCard"};
@@ -1089,7 +1110,7 @@ async function seedDemo() {
     for (let w = 0; w < 10; w++) { const k = n.type === "monthly" ? 3 : 1; if (Math.random() < .8) for (let j = 0; j < (n.type === "goal" ? 1 : n.target); j++) n.history.push({d: addDays(t, -w * 7 * k - j), n: 1}); }
     if (n.type === "goal") n.current = Math.min(n.target, n.history.length);
     await put("challenges", n); }
-  await setMeta("rewardsRedeemed", {1: addDays(t, -300), 2: addDays(t, -200)});
+  await setMeta("rewardsRedeemed", {1: addDays(t, -300), 2: addDays(t, -200)}); await setMeta("rewardsUnlocked", true);
   await setMeta("demoSeeded", true);
 }
 
